@@ -261,6 +261,7 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { copyText } from "@/utils/clipboard";
 import { formatDateZh, formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -436,26 +437,26 @@ function saveInternalNote() {
 }
 
 async function copySms() {
-  try {
-    await navigator.clipboard.writeText(
-      `${appointment.value.contactPhone}\n${smsMessage.value}`
-    );
-    booking.markPushCopied(appointment.value.id, "sms");
+  const copied = await copyText(
+    `${appointment.value.contactPhone}\n${smsMessage.value}`
+  );
+  booking.markPushCopied(appointment.value.id, "sms");
+  if (copied) {
     ui.success("手机号与短信文案已复制");
-  } catch {
-    ui.error("复制失败，请手动选择文本复制。");
+  } else {
+    ui.success("文案已生成，请长按选择复制");
   }
 }
 
 async function copyEmail() {
-  try {
-    await navigator.clipboard.writeText(
-      `收件人：${emailMessage.value.to}\n主题：${emailMessage.value.subject}\n\n${emailMessage.value.body}`
-    );
-    booking.markPushCopied(appointment.value.id, "email");
+  const copied = await copyText(
+    `收件人：${emailMessage.value.to}\n主题：${emailMessage.value.subject}\n\n${emailMessage.value.body}`
+  );
+  booking.markPushCopied(appointment.value.id, "email");
+  if (copied) {
     ui.success("邮件内容已复制");
-  } catch {
-    ui.error("复制失败，请手动选择文本复制。");
+  } else {
+    ui.success("邮件内容已生成，请长按选择复制");
   }
 }
 

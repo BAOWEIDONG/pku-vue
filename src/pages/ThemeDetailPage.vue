@@ -111,6 +111,7 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
+import { copyText } from "@/utils/clipboard";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import EmptyState from "@/components/EmptyState.vue";
@@ -194,10 +195,9 @@ function goBack() {
 }
 
 async function share() {
-  try {
-    await navigator.clipboard.writeText(window.location.href);
+  if (await copyText(window.location.href)) {
     ui.success("主题链接已复制");
-  } catch {
+  } else {
     ui.error("复制失败，请使用浏览器分享。");
   }
 }

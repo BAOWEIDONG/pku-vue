@@ -149,6 +149,7 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
+import { copyText } from "@/utils/clipboard";
 import { currentMonth, formatShortDate } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
@@ -233,8 +234,8 @@ async function share() {
       });
       return;
     }
-    await navigator.clipboard.writeText(url);
-    ui.success("链接已复制");
+    if (await copyText(url)) ui.success("链接已复制");
+    else ui.error("分享未完成，请使用浏览器菜单分享。");
   } catch {
     ui.error("分享未完成，请使用浏览器菜单分享。");
   }

@@ -140,6 +140,7 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { copyText } from "@/utils/clipboard";
 import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -186,10 +187,9 @@ function formatPhone(value) {
 }
 
 async function copyPhone(value) {
-  try {
-    await navigator.clipboard.writeText(value);
+  if (await copyText(value)) {
     ui.success("手机号已复制");
-  } catch {
+  } else {
     ui.error("复制失败");
   }
 }
