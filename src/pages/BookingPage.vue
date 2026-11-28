@@ -318,7 +318,7 @@
                       : "尚未选择日期，暂展示当前月"
                 }}
               </small>
-              <small v-if="themeMonth && themeMonth !== currentMonthValue" class="booking-topic-readonly">
+              <small v-if="!date && themeMonth && themeMonth !== currentMonthValue" class="booking-topic-readonly">
                 非本月时令主题仅供浏览，可直接填写自定义主题
               </small>
             </span>
@@ -801,9 +801,21 @@ const selectedTopicId = ref(String(route.query.topicId || ""));
 const selectedTopicMonth = ref(0);
 const date = ref("");
 const lockedMonth = Number(route.query.month) || 0;
+const initialProvince =
+  String(route.query.province || "") ||
+  catalog.currentProvince ||
+  catalog.currentHospital?.province ||
+  "北京市";
+const initialCity =
+  String(route.query.city || "") ||
+  catalog.currentCity ||
+  catalog.currentHospital?.city ||
+  "北京市";
 const form = reactive({
-  province: catalog.currentProvince,
-  city: catalog.currentCity,
+  province: cityData[initialProvince] ? initialProvince : "北京市",
+  city: cityData[initialProvince]?.includes(initialCity)
+    ? initialCity
+    : cityData[initialProvince]?.[0] || "北京市",
   address: "",
   venueName: "",
   activityTheme: "",
@@ -821,7 +833,7 @@ const dateMonth = computed(() =>
   date.value ? Number(date.value.slice(5, 7)) : 0
 );
 const themeMonth = computed(
-  () => lockedMonth || selectedTopicMonth.value || dateMonth.value || 0
+  () => lockedMonth || dateMonth.value || selectedTopicMonth.value || 0
 );
 const activeTheme = computed(() =>
   themeMonth.value && service.value === "讲座"
@@ -851,7 +863,10 @@ const allTopicRows = computed(() => {
         topic,
         expert: topic.expertId ? catalog.expertById(topic.expertId) : null,
         available,
-        selectable: available && themeMonth.value === currentMonthValue,
+        selectable:
+          available &&
+          (!date.value ||
+            (dateMonth.value > 0 && dateMonth.value === themeMonth.value)),
         coverage:
           catalog.topicCities(topic, activeTheme.value).join(" / ") || "待配置"
       };

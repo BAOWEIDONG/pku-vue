@@ -25,7 +25,7 @@
         :key="item.id"
         class="doctor-admin-card"
         type="button"
-        @click="router.push(`/admin/experts/${item.id}/edit`)"
+        @click="openEditor(item.id)"
       >
         <span class="doctor-admin-card__avatar">
           <img :src="expertThumbUrl(item)" :alt="item.name" loading="lazy" />
@@ -63,27 +63,33 @@
       <h3>{{ hospitalId ? "暂无专家" : "请选择医院" }}</h3>
       <p>{{ hospitalId ? "点击右上角新增本院专家。" : "超级管理员需先选择医院，再查看或维护该院专家。" }}</p>
     </div>
+    <AdminExpertEditorSheet
+      v-model="editorOpen"
+      :expert-id="editorExpertId"
+      @saved="onSaved"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { tierMeta } from "@/utils/coverage";
 import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
+import AdminExpertEditorSheet from "@/components/admin/AdminExpertEditorSheet.vue";
 
 defineOptions({ name: "AdminExperts" });
 
-const router = useRouter();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const hospitalId = ref(
   session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
 );
 const search = ref("");
+const editorOpen = ref(false);
+const editorExpertId = ref("");
 const experts = computed(() => {
   const q = search.value.toLowerCase();
   return catalog.publishedExperts
@@ -130,4 +136,22 @@ function onHospitalChange(event) {
     catalog.setAdminHospitalScope(hospitalId.value);
   }
 }
+
+function openEditor(id = "") {
+  editorExpertId.value = String(id || "");
+  editorOpen.value = true;
+}
+
+function onSaved() {
+  editorOpen.value = false;
+}
+
+function onAddExpert() {
+  openEditor("");
+}
+
+onMounted(() => window.addEventListener("admin:expert-add", onAddExpert));
+onBeforeUnmount(() =>
+  window.removeEventListener("admin:expert-add", onAddExpert)
+);
 </script>

@@ -23,11 +23,12 @@
     </p>
 
     <div class="admin-theme-grid">
-      <RouterLink
+      <button
         v-for="theme in themes"
         :key="theme.id"
-        :to="`/admin/themes/${theme.id}`"
         class="admin-theme-card"
+        type="button"
+        @click="openEditor(theme.id)"
       >
         <span class="admin-theme-card__media">
           <img :src="assetUrl(theme.image)" :alt="`${theme.month}月时令主题`" loading="lazy" decoding="async" />
@@ -42,9 +43,14 @@
           </span>
         </span>
         <AppIcon name="chevronRight" :size="15" />
-      </RouterLink>
+      </button>
     </div>
     </template>
+    <AdminThemeEditorSheet
+      v-model="editorOpen"
+      :theme-id="editorThemeId"
+      @saved="editorOpen = false"
+    />
   </div>
 </template>
 
@@ -54,6 +60,7 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
+import AdminThemeEditorSheet from "@/components/admin/AdminThemeEditorSheet.vue";
 
 const catalog = useCatalogStore();
 const session = useSessionStore();
@@ -64,6 +71,8 @@ const themes = computed(() => catalog.themesForHospital(hospitalId.value));
 const hospitalName = computed(
   () => catalog.hospitalById(hospitalId.value)?.name || "当前医院"
 );
+const editorOpen = ref(false);
+const editorThemeId = ref("");
 
 function headline(value) {
   return String(value || "").replace(/^[（(][^）)]+[）)]\s*/, "");
@@ -81,5 +90,10 @@ function onHospitalChange(event) {
   if (session.isSuperadmin) {
     catalog.setAdminHospitalScope(hospitalId.value);
   }
+}
+
+function openEditor(id) {
+  editorThemeId.value = String(id || "");
+  editorOpen.value = true;
 }
 </script>

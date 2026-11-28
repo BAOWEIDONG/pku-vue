@@ -4,7 +4,8 @@ import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
 /**
  * 详情类弹层：支持下拉关闭，并在打开期间锁定背景滚动。
  */
-export function useSheetDrag(close) {
+export function useSheetDrag(close, options = {}) {
+  const { autoLock = true } = options;
   let startY = 0;
   let delta = 0;
   let sheet = null;
@@ -43,8 +44,10 @@ export function useSheetDrag(close) {
     if (shouldClose) close();
   }
 
-  onMounted(lockBodyScroll);
-  onBeforeUnmount(unlockBodyScroll);
+  if (autoLock) {
+    onMounted(lockBodyScroll);
+    onBeforeUnmount(unlockBodyScroll);
+  }
 
   return { onTouchStart, onTouchMove, onTouchEnd };
 }

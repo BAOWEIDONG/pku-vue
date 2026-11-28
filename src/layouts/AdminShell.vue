@@ -43,7 +43,7 @@
           v-if="route.name === 'AdminExperts' && canCreateForHospital"
           class="btn btn--primary btn--sm"
           type="button"
-          @click="router.push('/admin/experts/new')"
+          @click="dispatchAdminAction('expert-add')"
         >
           <AppIcon name="plus" :size="14" />
           新增专家
@@ -171,7 +171,10 @@ const PAGE_META = {
 const CHROME_ROUTES = new Set(Object.keys(PAGE_META));
 
 const roleLabel = computed(
-  () => ADMIN_ROLES[session.currentAdmin?.role]?.label || "院方账号"
+  () =>
+    session.currentAdmin?.role === "operator"
+      ? "医院运营"
+      : ADMIN_ROLES[session.currentAdmin?.role]?.label || "院方账号"
 );
 const hospitalLabel = computed(
   () =>
