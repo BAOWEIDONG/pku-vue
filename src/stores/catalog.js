@@ -11,6 +11,8 @@ import {
 } from "@/utils/coverage";
 import { addDays, isoDate, startOfDay } from "@/utils/date";
 import { useBookingStore } from "./booking";
+import { isApiMode } from "@/config/runtime";
+import { remoteCatalog } from "@/repositories/remote";
 
 export const useCatalogStore = defineStore("catalog", () => {
   const experts = ref(readStorage(STORAGE_KEYS.experts, []));
@@ -18,6 +20,8 @@ export const useCatalogStore = defineStore("catalog", () => {
   const seasonal = ref(readStorage(STORAGE_KEYS.seasonal, []));
   const themes = ref(readStorage(STORAGE_KEYS.themes, []));
   const slots = ref(readStorage(STORAGE_KEYS.slots, {}));
+  /** 仅 API 模式：服务端返回的每日剩余可约，避免本地推算失真 */
+  const slotRemaining = ref({});
   const preferences = ref(
     readStorage(STORAGE_KEYS.preferences, {
       city: "北京市",
@@ -75,12 +79,33 @@ export const useCatalogStore = defineStore("catalog", () => {
   });
 
   function persist() {
+    if (isApiMode()) return;
     writeStorage(STORAGE_KEYS.experts, experts.value);
     writeStorage(STORAGE_KEYS.hospitals, hospitals.value);
     writeStorage(STORAGE_KEYS.seasonal, seasonal.value);
     writeStorage(STORAGE_KEYS.themes, themes.value);
     writeStorage(STORAGE_KEYS.slots, slots.value);
     writeStorage(STORAGE_KEYS.preferences, preferences.value);
+  }
+
+  function persistSlots() {
+    if (isApiMode()) return;
+    writeStorage(STORAGE_KEYS.slots, slots.value);
+  }
+
+  /** API 模式启动时从服务端载入目录数据，页面组件不感知差异。 */
+  async function hydrateApi() {
+    if (!isApiMode()) return { ok: true };
+    const result = await remoteCatalog.bootstrap();
+    if (!result.ok) return result;
+    const data = result.data || {};
+    if (data.hospitals?.length) hospitals.value = data.hospitals;
+    if (data.experts?.length) experts.value = data.experts;
+    if (data.themes?.length) themes.value = data.themes;
+    if (data.seasonal?.length) seasonal.value = data.seasonal;
+    if (data.slots) slots.value = data.slots;
+      slotRemaining.value = data.slotRemaining || {};
+    return { ok: true };
   }
 
   function setPreference(patch) {
@@ -203,22 +228,31 @@ export const useCatalogStore = defineStore("catalog", () => {
     const earliest = isoDate(addDays(startOfDay(), lead));
     const targetMonth = Number(options.month) || 0;
     const targetYear = Number(options.year) || 0;
+    const remainingMap = slotRemaining.value[expertId];
     return Object.entries(slots.value[expertId] || {})
       .filter(([date, capacity]) => {
         if (date < earliest) return false;
         if (targetMonth && Number(date.slice(5, 7)) !== targetMonth) return false;
         if (targetYear && Number(date.slice(0, 4)) !== targetYear) return false;
+        if (remainingMap && remainingMap[date] != null) {
+          return Number(remainingMap[date]) > 0;
+        }
         return booking.bookedCount(expertId, date) < Number(capacity);
       })
       .map(([date, capacity]) => ({
         date,
         capacity: Number(capacity),
-        remaining: Math.max(0, Number(capacity) - booking.bookedCount(expertId, date))
+        remaining:
+          remainingMap && remainingMap[date] != null
+            ? Math.max(0, Number(remainingMap[date]))
+            : Math.max(0, Number(capacity) - booking.bookedCount(expertId, date))
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   function remainingForDate(expertId, date) {
+    const remote = slotRemaining.value[expertId]?.[date];
+    if (remote != null) return Math.max(0, Number(remote));
     const booking = useBookingStore();
     const capacity = Number(slots.value[expertId]?.[date] || 0);
     return Math.max(0, capacity - booking.bookedCount(expertId, date));
@@ -296,14 +330,18 @@ export const useCatalogStore = defineStore("catalog", () => {
       ...slots.value,
       [expertId]: { ...nextMap }
     };
-    writeStorage(STORAGE_KEYS.slots, slots.value);
+    persistSlots();
+    if (isApiMode()) {
+      return remoteCatalog.saveSlots({ [expertId]: { ...nextMap } });
+    }
+    return { ok: true };
   }
 
   function setSlot(expertId, date, capacity) {
     const map = { ...(slots.value[expertId] || {}) };
     if (Number(capacity) > 0) map[date] = Number(capacity);
     else delete map[date];
-    saveSlotsForExpert(expertId, map);
+    return saveSlotsForExpert(expertId, map);
   }
 
   function batchSlots(expertIds, dates, capacity) {
@@ -317,7 +355,24 @@ export const useCatalogStore = defineStore("catalog", () => {
       next[expertId] = map;
     });
     slots.value = next;
-    writeStorage(STORAGE_KEYS.slots, slots.value);
+    persistSlots();
+    if (isApiMode()) {
+      const drafts = Object.fromEntries(
+        expertIds.map((expertId) => [
+          expertId,
+          Object.fromEntries(dates.map((date) => [date, Number(capacity) || 0]))
+        ])
+      );
+      return remoteCatalog.saveSlots(drafts).then((result) => {
+        if (!result.ok) return result;
+        if (result.data?.slots) slots.value = { ...slots.value, ...result.data.slots };
+        if (result.data?.slotRemaining) {
+          slotRemaining.value = { ...slotRemaining.value, ...result.data.slotRemaining };
+        }
+        return { ok: true };
+      });
+    }
+    return { ok: true };
   }
 
   function saveSlotDrafts(drafts) {
@@ -331,7 +386,23 @@ export const useCatalogStore = defineStore("catalog", () => {
       next[expertId] = map;
     });
     slots.value = next;
-    writeStorage(STORAGE_KEYS.slots, slots.value);
+    persistSlots();
+    if (isApiMode()) {
+      return remoteCatalog.saveSlots(drafts).then((result) => {
+        if (!result.ok) return result;
+        if (result.data?.slots) {
+          slots.value = { ...slots.value, ...result.data.slots };
+        }
+        if (result.data?.slotRemaining) {
+          slotRemaining.value = {
+            ...slotRemaining.value,
+            ...result.data.slotRemaining
+          };
+        }
+        return { ok: true, slots: result.data?.slots || null };
+      });
+    }
+    return { ok: true };
   }
 
   function saveExpert(draft) {
@@ -360,6 +431,21 @@ export const useCatalogStore = defineStore("catalog", () => {
       updatedAt: now,
       createdAt: existing?.createdAt || now
     };
+    applyExpert(normalized);
+    if (isApiMode()) {
+      return remoteCatalog.saveExpert(draft).then((result) => {
+        if (!result.ok) return null;
+        const saved = { ...normalized, ...(result.data.expert || {}) };
+        applyExpert(saved);
+        return saved;
+      });
+    }
+    persist();
+    return normalized;
+  }
+
+  function applyExpert(normalized) {
+    const existing = experts.value.find((expert) => expert.id === normalized.id);
     if (existing) {
       experts.value = experts.value.map((expert) =>
         expert.id === existing.id ? normalized : expert
@@ -371,14 +457,12 @@ export const useCatalogStore = defineStore("catalog", () => {
         [normalized.id]: {}
       };
     }
-    persist();
-    return normalized;
   }
 
   function toggleExpertPublished(id) {
     const expert = expertById(id);
     if (!expert) return;
-    saveExpert({ ...expert, published: expert.published === false });
+    return saveExpert({ ...expert, published: expert.published === false });
   }
 
   function saveTheme(themeDraft) {
@@ -405,6 +489,21 @@ export const useCatalogStore = defineStore("catalog", () => {
       ),
       updatedAt: now
     };
+    applyTheme(normalized);
+    if (isApiMode()) {
+      return remoteCatalog.saveTheme(themeDraft).then((result) => {
+        if (!result.ok) return null;
+        const saved = { ...normalized, ...(result.data.theme || {}) };
+        applyTheme(saved);
+        return saved;
+      });
+    }
+    persist();
+    return normalized;
+  }
+
+  function applyTheme(normalized) {
+    const existing = themes.value.find((theme) => theme.id === normalized.id);
     if (existing) {
       themes.value = themes.value.map((theme) =>
         theme.id === existing.id ? normalized : theme
@@ -412,8 +511,6 @@ export const useCatalogStore = defineStore("catalog", () => {
     } else {
       themes.value = [...themes.value, normalized];
     }
-    persist();
-    return normalized;
   }
 
   function updateHospital(id, patch) {
@@ -423,6 +520,13 @@ export const useCatalogStore = defineStore("catalog", () => {
         : hospital
     );
     persist();
+    const hospital = hospitals.value.find((item) => item.id === id);
+    if (isApiMode() && hospital) {
+      return remoteCatalog
+        .saveHospital(hospital)
+        .then((result) => (result.ok ? hospital : null));
+    }
+    return hospital || null;
   }
 
   function saveHospital(draft) {
@@ -447,6 +551,21 @@ export const useCatalogStore = defineStore("catalog", () => {
       active: draft.active !== false,
       updatedAt: new Date().toISOString()
     };
+    applyHospital(next);
+    if (isApiMode()) {
+      return remoteCatalog.saveHospital(draft).then((result) => {
+        if (!result.ok) return null;
+        const saved = { ...next, ...(result.data.hospital || {}) };
+        applyHospital(saved);
+        return saved;
+      });
+    }
+    persist();
+    return next;
+  }
+
+  function applyHospital(next) {
+    const existing = hospitals.value.find((item) => item.id === next.id);
     if (existing) {
       hospitals.value = hospitals.value.map((item) =>
         item.id === existing.id ? next : item
@@ -454,8 +573,6 @@ export const useCatalogStore = defineStore("catalog", () => {
     } else {
       hospitals.value = [...hospitals.value, next];
     }
-    persist();
-    return next;
   }
 
   function departments() {
@@ -470,6 +587,7 @@ export const useCatalogStore = defineStore("catalog", () => {
     seasonal,
     themes,
     slots,
+    slotRemaining,
     preferences,
     publishedExperts,
     activeHospitals,
@@ -498,6 +616,7 @@ export const useCatalogStore = defineStore("catalog", () => {
     setSlot,
     batchSlots,
     saveSlotDrafts,
+    hydrateApi,
     saveExpert,
     toggleExpertPublished,
     saveTheme,

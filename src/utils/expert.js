@@ -1,0 +1,48 @@
+import { assetUrl } from "./assets";
+
+const DEFAULT_AVATARS = {
+  female: "assets/avatars/doctor-female.svg",
+  femaleSenior: "assets/avatars/doctor-female-senior.svg",
+  male: "assets/avatars/doctor-male.svg",
+  maleSenior: "assets/avatars/doctor-male-senior.svg",
+  neutral: "assets/avatars/doctor-neutral.svg"
+};
+
+export function expertAvatarUrl(expert) {
+  if (!expert) return assetUrl(DEFAULT_AVATARS.neutral);
+  if (expert.photoCard) return assetUrl(expert.photoCard);
+  if (expert.photo) return assetUrl(expert.photo);
+  if (expert.gender === "female") {
+    return assetUrl(
+      expert.senior ? DEFAULT_AVATARS.femaleSenior : DEFAULT_AVATARS.female
+    );
+  }
+  if (expert.gender === "male") {
+    return assetUrl(
+      expert.senior ? DEFAULT_AVATARS.maleSenior : DEFAULT_AVATARS.male
+    );
+  }
+  return assetUrl(DEFAULT_AVATARS.neutral);
+}
+
+export function expertDetailPhotoUrl(expert) {
+  if (expert?.photoDetail) return assetUrl(expert.photoDetail);
+  return expertAvatarUrl(expert);
+}
+
+export function formatMonthDay(value) {
+  const text = String(value || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "--.--";
+  return `${text.slice(5, 7)}.${text.slice(8, 10)}`;
+}
+
+export function serviceShortLabel(service) {
+  return service;
+}
+
+export function expertSpecialty(expert) {
+  const text = String(expert?.specialty || expert?.intro || "以院方最终确认的专家资料为准。")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > 180 ? `${text.slice(0, 180)}…` : text;
+}

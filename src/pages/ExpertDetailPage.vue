@@ -1,201 +1,248 @@
 <template>
-  <div v-if="expert" class="screen detail-screen expert-detail-screen">
-    <div class="detail-topbar">
-      <button type="button" class="detail-back" aria-label="返回" @click="goBack">
-        <AppIcon name="chevronLeft" :size="24" />
-      </button>
-      <span>专家详情</span>
-      <button type="button" class="detail-back" aria-label="分享" @click="share">
-        <AppIcon name="share" :size="20" />
-      </button>
-    </div>
-
-    <section class="doctor-profile-hero">
-      <div class="doctor-profile-hero__bg"></div>
-      <div class="doctor-profile-hero__portrait">
-        <img
-          :src="assetUrl(expert.photoDetail || expert.photoCard || expert.avatar)"
-          :alt="expert.name"
-        />
-      </div>
-      <div class="doctor-profile-hero__copy">
-        <div class="doctor-profile-hero__tags">
+  <div v-if="expert" class="route-layer">
+    <button class="sheet-backdrop" type="button" aria-label="关闭" @click="goBack"></button>
+    <section class="sheet doctor-sheet" role="dialog" aria-modal="true" :aria-label="`${expert.name}专家详情`">
+      <div class="sheet__grabber doctor-hero__grabber"></div>
+      <header class="doctor-hero">
+        <div class="doctor-hero__bg"></div>
+        <div class="doctor-hero__top">
           <span class="tier-tag" :class="`tier-tag--${expert.tier}`">
-            {{ tierMeta(expert.tier).short }}
+            {{ tierLongLabel }}
           </span>
-          <span class="doctor-status" :class="{ 'is-full': !bookable }">
-            <i></i>{{ bookable ? "当前可预约" : "暂无可约日" }}
+          <button class="doctor-hero__close" type="button" aria-label="关闭" @click="goBack">
+            <AppIcon name="x" :size="15" />
+          </button>
+        </div>
+        <div class="doctor-hero__person">
+          <img :src="expertDetailPhotoUrl(expert)" :alt="expert.name" decoding="async" />
+          <div>
+            <h1>{{ expert.name }}</h1>
+            <p>{{ expert.deptTitle || expert.dept }}</p>
+            <span>{{ expert.hospital }}</span>
+          </div>
+        </div>
+        <div class="doctor-hero__meta">
+          <span><AppIcon name="clock" :size="12" />提前 {{ expert.leadDays }} 天申请</span>
+          <span><AppIcon name="mapPin" :size="12" />{{ coverageLabel }}</span>
+          <span class="doctor-hero__avail" :class="bookable ? 'is-open' : 'is-full'">
+            {{ bookable ? `最近可约 ${formatMonthDay(nextDate)}` : "暂无可约档期" }}
           </span>
         </div>
-        <h1>{{ expert.name }}</h1>
-        <p>{{ expert.deptTitle || expert.dept }}</p>
-        <strong>{{ expert.hospital }}</strong>
-        <div class="doctor-profile-hero__services">
-          <span v-for="service in expert.services" :key="service">{{ service }}</span>
+      </header>
+
+      <div class="sheet__body">
+        <div class="doctor-sheet__content">
+          <span class="doctor-services__label">可服务类型</span>
+          <div class="doctor-services">
+            <span v-for="item in serviceItems" :key="item.id">
+              <AppIcon :name="item.icon" :size="13" />
+              {{ item.label }}
+            </span>
+          </div>
+          <p class="doctor-services__note">
+            仅展示该专家实际可提供的服务类型；发起预约时必须选择对应专家，暂无合适专家可发起提需。
+          </p>
+
+          <div class="fact-grid">
+            <div><small>履约机构</small><strong>{{ expert.hospital }}</strong></div>
+            <div><small>科室 / 任职</small><strong>{{ expert.deptTitle || "待补充" }}</strong></div>
+            <div><small>科室方向</small><strong>{{ expert.dept || "待补充" }}</strong></div>
+            <div><small>履约城市</small><strong>{{ coverageLabel }}</strong></div>
+          </div>
+
+          <section class="detail-section">
+            <h3><AppIcon name="star" :size="14" /> 擅长方向</h3>
+            <p>{{ expert.specialty || "以院方最终确认的专家资料为准。" }}</p>
+          </section>
+
+          <section class="detail-section">
+            <h3><AppIcon name="user" :size="14" /> 专家简介</h3>
+            <div class="doctor-intro">{{ expert.intro || "专家简介请以院方最终确认资料为准。" }}</div>
+          </section>
+
+          <section class="detail-section season-detail">
+            <div class="season-detail__head">
+              <h3><AppIcon name="leaf" :size="14" /> 时令主题讲座</h3>
+              <span>{{ selectedMonth }}月 · {{ topics.length ? "院方配置课题" : "本月暂无课题" }}</span>
+            </div>
+            <div v-if="lockedMonth" class="season-detail__lock">
+              <AppIcon name="leaf" :size="12" />
+              <span>当前从 {{ lockedMonth }} 月时令主题进入，仅展示该月课题与该月号源</span>
+            </div>
+            <div v-else class="month-tabs">
+              <button
+                v-for="month in months"
+                :key="month"
+                type="button"
+                :class="{ 'is-active': selectedMonth === month, 'has-match': matchedMonths.has(month) }"
+                @click="selectedMonth = month"
+              >
+                {{ month }}月
+              </button>
+            </div>
+            <div class="season-detail__summary">
+              <strong>{{ headline(selectedTheme?.season) }}</strong>
+              <p>{{ selectedTheme?.focus || "该月份暂无时令主题说明。" }}</p>
+            </div>
+            <div class="theme-list">
+              <button
+                v-for="topic in topics"
+                :key="topic.id"
+                class="theme-item is-matched"
+                type="button"
+                @click="openTheme(topic)"
+              >
+                <span>{{ topic.dept }} · {{ selectedMonth }}月</span>
+                <strong>{{ topic.title }}</strong>
+                <small>
+                  {{ expert.hospital }} · {{ topic.professionalTitle || expert.deptTitle }} ·
+                  {{ topicCoverage(topic) }}
+                </small>
+                <i>查看主题</i>
+              </button>
+              <div v-if="!topics.length" class="theme-empty">
+                <AppIcon name="leaf" :size="15" />
+                {{ selectedMonth }} 月未给该专家绑定讲座课题，可切换月份查看。
+              </div>
+            </div>
+            <p class="season-detail__note">
+              仅展示本院月度主题中绑定到该专家的课题；课题、时令内容与覆盖城市均由医院运营维护。
+            </p>
+          </section>
+
+          <a
+            v-if="expert.profileUrl"
+            class="source-row source-row--link"
+            :href="expert.profileUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            查看医院官网资料
+            <AppIcon name="arrowUpRight" :size="12" />
+          </a>
+          <p v-else class="source-row">该专家为院方内部配置资源，官网暂未收录公开页面。</p>
         </div>
       </div>
-    </section>
 
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title">
-        <span><AppIcon name="star" :size="18" /> 专业优势</span>
-      </div>
-      <p class="detail-copy">{{ expert.specialty }}</p>
-      <div v-if="expert.intro" class="doctor-intro-block">
-        <h3>专家简介 / 履历</h3>
-        <p class="detail-copy detail-copy--pre">{{ expert.intro }}</p>
-      </div>
-      <a
-        v-if="expert.profileUrl"
-        :href="expert.profileUrl"
-        target="_blank"
-        rel="noreferrer"
-        class="official-link"
-      >
-        查看官网专家介绍
-        <AppIcon name="arrowRight" :size="15" />
-      </a>
-    </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title is-row">
-        <span><AppIcon name="calendar" :size="18" /> 可预约日期</span>
-        <small>{{ tierMeta(expert.tier).leadLabel || `提前 ${expert.leadDays} 天申请` }}</small>
-      </div>
-      <div v-if="availableDates.length" class="available-date-grid">
-        <div v-for="item in availableDates.slice(0, 8)" :key="item.date">
-          <strong>{{ formatShortDate(item.date) }}</strong>
-          <small>{{ weekOf(item.date) }} · 余 {{ item.remaining }}</small>
-        </div>
-      </div>
-      <div v-else class="inline-empty">
-        当前暂无可预约日期。如项目时间紧急，可提交提需由院方协调。
-      </div>
-      <p class="detail-note">
-        号源按整天配置，已预留往返路程；最终活动方案由院方项目负责人确认。
-      </p>
-    </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title is-row">
-        <span><AppIcon name="sparkles" :size="18" /> 时令讲座课题</span>
-        <label class="mini-month-select">
-          <select v-model.number="selectedMonth">
-            <option v-for="item in monthOptions" :key="item" :value="item">
-              {{ item }}月
-            </option>
-          </select>
-          <AppIcon name="chevronDown" :size="13" />
-        </label>
-      </div>
-      <div class="month-theme-mini">
-        <strong>{{ selectedMonth }}月 · {{ themeHeadline }}</strong>
-        <p>{{ selectedTheme?.focus }}</p>
-      </div>
-      <div v-if="topics.length" class="topic-detail-list">
+      <footer class="sheet__footer">
+        <button class="btn btn--ghost" type="button" @click="goBack">返回</button>
         <button
-          v-for="topic in topics"
-          :key="topic.id"
+          class="btn btn--primary"
           type="button"
-          class="topic-detail-item"
-          @click="openTheme"
+          :disabled="!bookable"
+          @click="bookNow"
         >
-          <span>
-            <small>{{ topic.dept }} · {{ topic.professionalTitle || expert.deptTitle }}</small>
-            <strong>{{ topic.title }}</strong>
-            <em>{{ topic.coverage || catalog.topicCities(topic, topic.theme) }}</em>
-          </span>
-          <AppIcon name="chevronRight" :size="17" />
+          {{ bookable ? "预约该专家" : "暂无可约档期" }}
+          <AppIcon name="arrowRight" :size="15" />
         </button>
-      </div>
-      <div v-else class="inline-empty">
-        {{ selectedMonth }}月暂无该专家绑定的时令讲座课题，可查看其他月份或直接预约常规讲座。
-      </div>
-      <RouterLink :to="`/themes/${selectedMonth}`" class="theme-more-link">
-        查看 {{ selectedMonth }}月完整时令主题
-        <AppIcon name="arrowRight" :size="15" />
-      </RouterLink>
+      </footer>
     </section>
-
-    <div class="detail-bottom-bar">
-      <div>
-        <small>{{ expert.services[0] || "健康服务" }}</small>
-        <strong>{{ bookable ? "号源可预约" : "可提交提需" }}</strong>
-      </div>
-      <button
-        v-if="bookable"
-        type="button"
-        class="btn btn--primary"
-        @click="bookNow"
-      >
-        预约该专家
-        <AppIcon name="arrowRight" :size="16" />
-      </button>
-      <RouterLink
-        v-else
-        to="/demands/new"
-        class="btn btn--primary"
-      >
-        发起提需
-      </RouterLink>
-    </div>
+  </div>
+  <div v-else class="empty-state route-empty">
+    <span class="empty-state__icon"><AppIcon name="users" :size="26" /></span>
+    <h3>专家信息不存在</h3>
+    <p>该专家可能已下架，请返回专家库重新选择。</p>
+    <button class="btn btn--primary btn--sm" type="button" @click="router.replace('/experts')">
+      返回专家库
+    </button>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { SERVICES } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
-import { useUiStore } from "@/stores/ui";
-import { assetUrl } from "@/utils/assets";
-import { copyText } from "@/utils/clipboard";
-import { currentMonth, formatShortDate } from "@/utils/date";
+import { currentMonth } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
+import {
+  expertDetailPhotoUrl,
+  formatMonthDay
+} from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
+
+defineOptions({ name: "ExpertDetailPage" });
 
 const route = useRoute();
 const router = useRouter();
 const catalog = useCatalogStore();
 const session = useSessionStore();
-const ui = useUiStore();
 const expert = computed(() => catalog.expertById(String(route.params.id)));
-const requestedMonth = computed(() => Number(route.query.month) || 0);
-const selectedMonth = ref(Number(route.query.month) || currentMonth());
-const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1);
-const availableDates = computed(() =>
-  catalog.availableDatesForExpert(
-    expert.value?.id,
-    requestedMonth.value ? { month: requestedMonth.value } : {}
-  )
+const lockedMonth = computed(() => Number(route.query.month) || 0);
+const selectedMonth = ref(lockedMonth.value || currentMonth());
+const months = Array.from({ length: 12 }, (_, index) => index + 1);
+
+const tier = computed(() => tierMeta(expert.value?.tier));
+const tierLongLabel = computed(
+  () => tier.value.name.split("·").pop()?.trim() || tier.value.short
 );
-const bookable = computed(() => availableDates.value.length > 0);
 const selectedTheme = computed(() =>
   catalog.themeFor(expert.value?.hospitalId, selectedMonth.value)
 );
-const themeHeadline = computed(() =>
-  String(selectedTheme.value?.season || "").replace(/^[（(][^）)]+[）)]\s*/, "")
-);
 const topics = computed(() =>
-  catalog.topicsForExpert(expert.value, selectedMonth.value)
+  expert.value ? catalog.topicsForExpert(expert.value, selectedMonth.value) : []
 );
-
-watch(selectedMonth, (value) => {
-  if (!requestedMonth.value) return;
-  router.replace({
-    query: { ...route.query, month: String(value) }
+const dates = computed(() =>
+  expert.value ? catalog.availableDatesForExpert(expert.value.id) : []
+);
+const bookable = computed(() => dates.value.length > 0);
+const nextDate = computed(() => dates.value[0]?.date || "");
+const coverageLabel = computed(() => {
+  const labels = Array.isArray(expert.value?.coverageCities)
+    ? expert.value.coverageCities
+    : [expert.value?.coverage].filter(Boolean);
+  return labels.length ? labels.join(" / ") : "待配置";
+});
+const serviceItems = computed(() =>
+  SERVICES.filter((item) => expert.value?.services?.includes(item.id)).map(
+    (item) => ({
+      ...item,
+      icon:
+        item.id === "讲座"
+          ? "message"
+          : item.id === "健康咨询"
+            ? "stethoscope"
+            : "users"
+    })
+  )
+);
+const matchedMonths = computed(() => {
+  const result = new Set();
+  if (!expert.value) return result;
+  months.forEach((month) => {
+    if (catalog.topicsForExpert(expert.value, month).length) {
+      result.add(month);
+    }
   });
+  return result;
 });
 
-function weekOf(date) {
-  return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][
-    new Date(`${date}T00:00:00`).getDay()
-  ];
+watch(lockedMonth, (value) => {
+  if (value) selectedMonth.value = value;
+});
+
+function headline(value) {
+  return String(value || "").replace(/^[（(][^）)]+[）)]\s*/, "");
+}
+
+function topicCoverage(topic) {
+  return catalog.topicCities(topic, topic.theme).join(" / ") || "待配置";
 }
 
 function goBack() {
-  if (window.history.state?.back) router.back();
+  if (window.history.length > 1) router.back();
   else router.replace("/experts");
+}
+
+function openTheme(topic) {
+  router.push({
+    path: `/themes/${selectedMonth.value}`,
+    query: {
+      hospitalId: expert.value.hospitalId,
+      topicId: topic.id
+    }
+  });
 }
 
 function bookNow() {
@@ -210,34 +257,25 @@ function bookNow() {
     path: "/booking",
     query: {
       doctorId: expert.value.id,
-      service: expert.value.services.includes("讲座")
-        ? "讲座"
-        : expert.value.services[0],
-      hospitalId: expert.value.hospitalId,
-      ...(requestedMonth.value ? { month: String(requestedMonth.value) } : {})
+      service: expert.value.services[0],
+      hospitalId: expert.value.hospitalId
     }
   });
 }
-
-function openTheme() {
-  router.push(`/themes/${selectedMonth.value}`);
-}
-
-async function share() {
-  const url = window.location.href;
-  try {
-    if (navigator.share) {
-      await navigator.share({
-        title: `${expert.value.name} · 名医入企专家`,
-        text: `${expert.value.hospital} ${expert.value.deptTitle}`,
-        url
-      });
-      return;
-    }
-    if (await copyText(url)) ui.success("链接已复制");
-    else ui.error("分享未完成，请使用浏览器菜单分享。");
-  } catch {
-    ui.error("分享未完成，请使用浏览器菜单分享。");
-  }
-}
 </script>
+
+<style scoped>
+.route-layer {
+  position: relative;
+  min-height: 100dvh;
+}
+
+.sheet-backdrop {
+  border: 0;
+  background: rgba(5, 15, 38, 0.5);
+}
+
+.route-empty {
+  padding-top: calc(120px + var(--safe-top));
+}
+</style>

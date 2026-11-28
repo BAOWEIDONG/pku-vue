@@ -140,8 +140,12 @@ function availableDays(item) {
   return catalog.availableDatesForExpert(item.id).length;
 }
 
-function toggle(item) {
-  catalog.toggleExpertPublished(item.id);
+async function toggle(item) {
+  const saved = await catalog.toggleExpertPublished(item.id);
+  if (!saved) {
+    ui.error("状态更新失败，请稍后重试。");
+    return;
+  }
   ui.success(item.published === false ? "专家已显示" : "专家已隐藏");
 }
 </script>

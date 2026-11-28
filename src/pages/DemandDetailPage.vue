@@ -169,8 +169,8 @@ const convertDraft = reactive({
   estimatedPeople: ""
 });
 
-function convert() {
-  const result = booking.convertDemandToAppointment(demand.value.id, {
+async function convert() {
+  const result = await booking.convertDemandToAppointment(demand.value.id, {
     ...convertDraft,
     participants: demand.value.participants,
     estimatedPeople: demand.value.estimatedPeople,

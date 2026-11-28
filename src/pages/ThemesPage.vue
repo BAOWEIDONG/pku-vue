@@ -43,12 +43,16 @@
 <script setup>
 import { computed, ref } from "vue";
 import { useCatalogStore } from "@/stores/catalog";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
 import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import CityPicker from "@/components/CityPicker.vue";
 import EmptyState from "@/components/EmptyState.vue";
+
+defineOptions({ name: "ThemesPage" });
+usePageScroll("Themes");
 
 const catalog = useCatalogStore();
 const cityOpen = ref(false);

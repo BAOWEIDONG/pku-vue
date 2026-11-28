@@ -1,144 +1,171 @@
 <template>
   <div class="screen experts-screen">
-    <PageHeader
-      title="专家库"
-      eyebrow="北京大学国际医院 · 名医入企"
-      subtitle="按医院、科室、服务类型与时令主题筛选真实可约专家"
-      :back="false"
-    >
-      <template #actions>
-        <button type="button" class="icon-button" @click="cityOpen = true">
-          <AppIcon name="location" :size="19" />
-        </button>
-      </template>
-    </PageHeader>
+    <header class="page-head page-head--tight">
+      <span class="eyebrow"><i></i> Expert Network</span>
+      <h1>专家库</h1>
+      <p>
+        {{
+          service === "all"
+            ? "按医院、梯队、科室、服务类型与时令主题匹配专家。"
+            : `当前展示「${service}」对应专家。`
+        }}
+      </p>
+    </header>
 
-    <div class="experts-sticky">
-      <div class="experts-search-row">
-        <button type="button" class="hospital-inline" @click="hospitalOpen = true">
-          <AppIcon name="hospital" :size="16" />
-          <strong>{{ scope === "nearby" ? catalog.currentHospital?.name : "全部医院" }}</strong>
-          <AppIcon name="chevronDown" :size="14" />
-        </button>
-        <label class="search-box">
-          <AppIcon name="search" :size="17" />
-          <input v-model.trim="search" type="search" placeholder="搜索专家、科室、专长" />
-          <button v-if="search" type="button" @click="search = ''">
-            <AppIcon name="x" :size="14" />
+    <div class="expert-toolbar">
+      <div class="expert-toolbar__row">
+        <div class="segmented segmented--scope">
+          <button
+            type="button"
+            :class="{ 'is-active': scope === 'nearby' }"
+            @click="scope = 'nearby'"
+          >
+            当前医院 <span>{{ nearbyCount }}</span>
           </button>
-        </label>
-      </div>
-      <div class="segmented experts-scope">
+          <button
+            type="button"
+            :class="{ 'is-active': scope === 'all' }"
+            @click="scope = 'all'"
+          >
+            全部医院 <span>{{ allScopeCount }}</span>
+          </button>
+        </div>
         <button
+          class="icon-button"
+          :class="{ 'is-active': searchOpen }"
           type="button"
-          :class="{ 'is-active': scope === 'nearby' }"
-          @click="scope = 'nearby'"
+          aria-label="搜索专家"
+          @click="searchOpen = !searchOpen"
         >
-          当前医院
-          <span>{{ nearbyCount }}</span>
-        </button>
-        <button
-          type="button"
-          :class="{ 'is-active': scope === 'all' }"
-          @click="scope = 'all'"
-        >
-          全国可约
-          <span>{{ allCount }}</span>
+          <AppIcon name="search" :size="17" />
         </button>
       </div>
-      <div class="filter-scroll experts-filter-scroll">
-        <button
-          type="button"
-          class="chip"
-          :class="{ 'is-active': availability === 'bookable' }"
-          @click="toggleBookable"
-        >
-          <AppIcon name="checkCircle" :size="13" />
-          只看可约
+
+      <div v-if="searchOpen" class="expert-search">
+        <AppIcon name="search" :size="16" />
+        <input
+          v-model.trim="search"
+          type="search"
+          placeholder="搜索姓名、医院、科室或主题"
+          autocomplete="off"
+        />
+        <button type="button" aria-label="清空" @click="search = ''">
+          <AppIcon name="x" :size="12" />
         </button>
-        <span class="filter-divider"></span>
+      </div>
+
+      <div class="filter-scroll filter-scroll--tier">
         <button
-          v-for="item in tierOptions"
+          v-for="item in tierFilters"
           :key="item.id"
-          type="button"
           class="chip"
           :class="{ 'is-active': tier === item.id }"
-          @click="tier = tier === item.id ? 'all' : item.id"
+          type="button"
+          @click="tier = item.id"
         >
           {{ item.label }}
         </button>
+        <i class="filter-divider"></i>
         <button
-          v-for="item in serviceOptions"
-          :key="item.id"
+          class="chip"
+          :class="{ 'is-active': availability === 'bookable' }"
           type="button"
+          @click="availability = 'bookable'"
+        >
+          当前可约<span class="chip__count">{{ bookableCount }}</span>
+        </button>
+        <button
+          class="chip"
+          :class="{ 'is-active': availability === 'local' }"
+          type="button"
+          @click="availability = 'local'"
+        >
+          只看当地可约<span class="chip__count">{{ localCount }}</span>
+        </button>
+        <button
+          class="chip"
+          :class="{ 'is-active': availability === 'all' }"
+          type="button"
+          @click="availability = 'all'"
+        >
+          全部专家<span class="chip__count">{{ scopeAllCount }}</span>
+        </button>
+      </div>
+
+      <div v-if="month" class="filter-scroll filter-scroll--services">
+        <span class="filter-label">服务类型</span>
+        <button class="chip is-active" type="button">讲座</button>
+        <span class="filter-month-note">
+          <AppIcon name="sparkles" :size="10" />
+          月令主题仅对应讲座，按课题履约地筛选
+        </span>
+        <button class="filter-reset-link" type="button" @click="month = 0">
+          清除月令筛选
+        </button>
+      </div>
+      <div v-else class="filter-scroll filter-scroll--services">
+        <span class="filter-label">服务类型</span>
+        <button
+          class="chip"
+          :class="{ 'is-active': service === 'all' }"
+          type="button"
+          @click="service = 'all'"
+        >
+          全部服务
+        </button>
+        <button
+          v-for="item in serviceFilters"
+          :key="item.id"
           class="chip"
           :class="{ 'is-active': service === item.id }"
-          @click="toggleService(item.id)"
+          type="button"
+          @click="service = service === item.id ? 'all' : item.id"
         >
-          {{ item.label }}
+          {{ item.label }}<span class="chip__count">{{ item.count }}</span>
         </button>
       </div>
-      <div class="filter-scroll experts-filter-scroll is-secondary">
-        <button
-          type="button"
-          class="chip"
-          :class="{ 'is-active': month === 0 }"
-          @click="month = 0"
-        >
-          不限月份
-        </button>
-        <button
-          v-for="item in monthOptions"
-          :key="item.month"
-          type="button"
-          class="chip"
-          :class="{ 'is-active': month === item.month }"
-          @click="toggleMonth(item.month)"
-        >
-          {{ item.month }}月时令
-        </button>
-        <span class="filter-divider"></span>
-        <button
-          type="button"
-          class="chip"
-          :class="{ 'is-active': dept === 'all' }"
-          @click="dept = 'all'"
-        >
-          全部科室
-        </button>
-        <button
-          v-for="item in catalog.departments()"
-          :key="item"
-          type="button"
-          class="chip"
-          :class="{ 'is-active': dept === item }"
-          @click="dept = dept === item ? 'all' : item"
-        >
-          {{ item }}
-        </button>
+
+      <div class="expert-select-filters">
+        <label>
+          <span>
+            <AppIcon name="sparkles" :size="11" />
+            月份时令 <em>可选</em>
+          </span>
+          <select v-model.number="month">
+            <option :value="0">不筛选月令</option>
+            <option v-for="item in monthOptions" :key="item.month" :value="item.month">
+              {{ item.month }}月 · {{ item.season }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>
+            <AppIcon name="users" :size="11" />
+            科室方向
+          </span>
+          <select v-model="dept">
+            <option value="all">全部科室</option>
+            <option v-for="item in catalog.departments()" :key="item" :value="item">
+              {{ item }}
+            </option>
+          </select>
+        </label>
       </div>
-      <div class="expert-result-meta">
-        <span>
-          <b>{{ experts.length }}</b> 位专家
-          <i>·</i>
-          {{ catalog.currentCity.replace("市", "") }}
-          <template v-if="month">· {{ month }}月时令</template>
-        </span>
-        <button v-if="hasFilter" type="button" class="filter-reset-link" @click="reset">
-          清除筛选
-        </button>
-      </div>
+
+      <p class="expert-toolbar__hint">
+        <AppIcon name="location" :size="11" />
+        {{ scopeHint }}
+      </p>
     </div>
 
-    <div v-if="month && themeNote" class="theme-filter-note section-gutter">
-      <AppIcon name="sparkles" :size="17" />
+    <div class="expert-result-meta">
       <span>
-        <strong>{{ month }}月「{{ headline }}」</strong>
-        <small>仅展示本月已绑定且当前城市可履约的讲座专家</small>
+        <b>{{ experts.length }}</b> 位专家{{ availabilityText }}
       </span>
+      <span>{{ scopeDescription }}</span>
     </div>
 
-    <div v-if="experts.length" class="expert-stack section-gutter experts-list">
+    <div v-if="experts.length" class="expert-list">
       <ExpertCard
         v-for="expert in experts"
         :key="expert.id"
@@ -146,56 +173,63 @@
         :month="month"
       />
     </div>
-    <div v-else class="section-gutter">
-      <EmptyState
-        title="没有符合条件的专家"
-        description="请尝试放宽筛选条件，或提交提需由院方项目组协助匹配。"
-        icon="search"
-      >
-        <div class="empty-actions">
-          <button type="button" class="btn btn--ghost btn--sm" @click="reset">
-            清除筛选
-          </button>
-          <RouterLink to="/demands/new" class="btn btn--primary btn--sm">
-            发起提需
-          </RouterLink>
-        </div>
-      </EmptyState>
+    <div v-else class="empty-state">
+      <span class="empty-state__icon">
+        <AppIcon :name="service === '1V1报告解读' ? 'users' : 'search'" :size="26" />
+      </span>
+      <h3>
+        {{
+          service === "1V1报告解读"
+            ? "当前范围暂无可提供 1V1 报告解读的专家"
+            : "没有匹配的可预约专家"
+        }}
+      </h3>
+      <p>
+        {{
+          service === "1V1报告解读"
+            ? "专家为预约必选项。可切换到全部地区查看，或发起提需由医院运营人员电话沟通匹配。"
+            : "可以切换“全部地区”，或发起提需由院方协助匹配。"
+        }}
+      </p>
+      <RouterLink to="/demands/new" class="btn btn--primary btn--sm">
+        发起提需
+      </RouterLink>
     </div>
 
-    <HospitalSwitcher
-      v-model="hospitalOpen"
-      @selected="scope = 'nearby'"
-    />
-    <CityPicker v-model="cityOpen" @selected="onCitySelected" />
+    <div class="expert-bottom-cta">
+      <div>
+        <strong>没有合适的专家？</strong>
+        <span>提交提需，院方电话沟通匹配</span>
+      </div>
+      <RouterLink to="/demands/new" class="btn btn--primary btn--sm">
+        发起提需
+      </RouterLink>
+    </div>
+
+    <CityPicker v-model="cityOpen" @selected="scope = 'nearby'" />
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { SERVICES, TIERS } from "@/constants";
+import { SERVICES, SERVICE_IDS } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
-import { useUiStore } from "@/stores/ui";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import ExpertCard from "@/components/ExpertCard.vue";
-import EmptyState from "@/components/EmptyState.vue";
-import HospitalSwitcher from "@/components/HospitalSwitcher.vue";
 import CityPicker from "@/components/CityPicker.vue";
 
 defineOptions({ name: "ExpertsPage" });
+usePageScroll("Experts");
 
 const route = useRoute();
 const router = useRouter();
 const catalog = useCatalogStore();
-const ui = useUiStore();
-const hospitalOpen = ref(false);
 const cityOpen = ref(false);
+const searchOpen = ref(false);
 const search = ref(String(route.query.q || ""));
-const scope = ref(
-  route.query.scope === "all" ? "all" : "nearby"
-);
+const scope = ref(route.query.scope === "all" ? "all" : "nearby");
 const tier = ref(
   ["elite", "director", "specialist"].includes(String(route.query.tier))
     ? String(route.query.tier)
@@ -204,133 +238,145 @@ const tier = ref(
 const service = ref(
   Number(route.query.month) > 0
     ? "讲座"
-    : ["讲座", "健康咨询", "1V1报告解读"].includes(String(route.query.service))
-    ? String(route.query.service)
-    : "all"
+    : SERVICE_IDS.includes(String(route.query.service))
+      ? String(route.query.service)
+      : "all"
 );
 const month = ref(Number(route.query.month) || 0);
 const dept = ref("all");
 const availability = ref(
-  route.query.all === "1" ? "all" : "bookable"
+  route.query.all === "1"
+    ? "all"
+    : route.query.local === "1"
+      ? "local"
+      : "bookable"
 );
 
-const tierOptions = [
-  { id: "specialist", label: "专业医生" },
-  { id: "director", label: "主任专家" },
-  { id: "elite", label: "大咖医生" }
+const tierFilters = [
+  { id: "all", label: "全部梯队" },
+  { id: "elite", label: "大咖" },
+  { id: "director", label: "主任" },
+  { id: "specialist", label: "专业" }
 ];
-const serviceOptions = SERVICES.map((item) => ({
-  id: item.id,
-  label: item.id === "健康咨询" ? "巡诊" : item.short
+const monthOptions = Array.from({ length: 12 }, (_, index) => {
+  const value = index + 1;
+  return {
+    month: value,
+    season: catalog.seasonal.find((item) => Number(item.month) === value)?.season || ""
+  };
+});
+const hospitalId = computed(() => catalog.currentHospital?.id || "");
+const baseOptions = computed(() => ({
+  hospitalId: hospitalId.value,
+  tier: tier.value,
+  service: service.value,
+  dept: dept.value,
+  month: month.value,
+  search: search.value
 }));
-const monthOptions = Array.from({ length: 12 }, (_, index) => ({
-  month: index + 1
-}));
-
-const allExperts = computed(() =>
+const scopeAll = computed(() =>
   catalog.filteredExperts({
+    ...baseOptions.value,
     scope: scope.value,
-    hospitalId: catalog.currentHospital?.id || "",
-    tier: tier.value,
-    service: service.value,
-    dept: dept.value,
-    month: month.value,
-    availability: "all",
-    search: search.value
+    availability: "all"
   })
 );
 const experts = computed(() => {
   if (availability.value === "bookable") {
-    return allExperts.value.filter((expert) =>
-      catalog.expertBookable(expert)
+    return scopeAll.value.filter((expert) => catalog.expertBookable(expert));
+  }
+  if (availability.value === "local") {
+    const localIds = new Set(
+      catalog.hospitalsForCity(catalog.currentCity).map((item) => item.id)
+    );
+    return scopeAll.value.filter(
+      (expert) =>
+        localIds.has(expert.hospitalId) && catalog.expertBookable(expert)
     );
   }
-  return allExperts.value;
+  return scopeAll.value;
 });
-const nearbyCount = computed(
-  () =>
-    catalog.filteredExperts({
-      scope: "nearby",
-      hospitalId: catalog.currentHospital?.id || "",
-      tier: tier.value,
-      service: service.value,
-      dept: dept.value,
-      month: month.value,
-      availability: availability.value,
-      search: search.value
+const countFor = (nextScope, nextAvailability) =>
+  catalog.filteredExperts({
+    ...baseOptions.value,
+    scope: nextScope,
+    availability: "all"
+  }).filter((expert) => {
+    if (nextAvailability === "all") return true;
+    if (!catalog.expertBookable(expert)) return false;
+    if (nextAvailability === "local") {
+      const localIds = new Set(
+        catalog.hospitalsForCity(catalog.currentCity).map((item) => item.id)
+      );
+      return localIds.has(expert.hospitalId);
+    }
+    return true;
+  }).length;
+const nearbyCount = computed(() => countFor("nearby", "bookable"));
+const allScopeCount = computed(() => countFor("all", "bookable"));
+const bookableCount = computed(() => countFor(scope.value, "bookable"));
+const localCount = computed(() => countFor(scope.value, "local"));
+const scopeAllCount = computed(() => countFor(scope.value, "all"));
+const serviceFilters = computed(() =>
+  SERVICES.map((item) => ({
+    id: item.id,
+    label: item.id === "健康咨询" ? "健康咨询" : item.id,
+    count: catalog.filteredExperts({
+      ...baseOptions.value,
+      scope: scope.value,
+      service: item.id,
+      availability: availability.value === "all" ? "all" : "bookable"
     }).length
+  }))
 );
-const allCount = computed(
-  () =>
-    catalog.filteredExperts({
-      scope: "all",
-      tier: tier.value,
-      service: service.value,
-      dept: dept.value,
-      month: month.value,
-      availability: availability.value,
-      search: search.value
-    }).length
-);
-const hasFilter = computed(
-  () =>
-    tier.value !== "all" ||
-    service.value !== "all" ||
-    month.value !== 0 ||
-    dept.value !== "all" ||
-    Boolean(search.value) ||
-    availability.value === "all"
-);
-const themeNote = computed(() =>
-  catalog.themeFor(catalog.currentHospital?.id, month.value)
-);
-const headline = computed(() =>
-  String(themeNote.value?.season || "").replace(/^[（(][^）)]+[）)]\s*/, "")
-);
+const availabilityText =
+  availability.value === "bookable"
+    ? " · 当前可约"
+    : availability.value === "local"
+      ? " · 当地医院可约"
+      : "";
+const scopeDescription = computed(() => {
+  const region = `${catalog.currentProvince.replace("市", "")}${
+    catalog.currentCity !== catalog.currentProvince
+      ? ` · ${catalog.currentCity.replace("市", "")}`
+      : ""
+  }`;
+  return scope.value === "nearby"
+    ? catalog.currentHospital?.name || "就近医院"
+    : `${availability.value === "local" ? "当地医院" : "全部医院"} · ${region}${
+        month.value ? "时令课题可履约" : "可履约"
+      }`;
+});
+const scopeHint = computed(() => {
+  if (scope.value === "nearby") {
+    return `优先展示 ${catalog.currentHospital?.name || "就近医院"}${
+      availability.value === "all"
+        ? " · 含暂无号源专家"
+        : availability.value === "local"
+          ? " · 仅显示本院可约专家"
+          : " · 仅显示当前可约专家"
+    }`;
+  }
+  return `${availability.value === "local" ? "当地医院" : "全部医院"}中，展示可服务${catalog.currentCity.replace(
+    "市",
+    ""
+  )}的专家${availability.value === "all" ? " · 含暂无号源" : " · 当前可约"}`;
+});
 
+watch(month, (value) => {
+  if (value) service.value = "讲座";
+});
 watch([scope, tier, service, month, dept, availability], () => {
   const query = { ...route.query };
-  if (scope.value !== "nearby") query.scope = scope.value;
-  else delete query.scope;
-  if (tier.value !== "all") query.tier = tier.value;
-  else delete query.tier;
-  if (service.value !== "all") query.service = service.value;
-  else delete query.service;
-  if (month.value) query.month = String(month.value);
-  else delete query.month;
-  if (availability.value === "all") query.all = "1";
-  else delete query.all;
+  query.scope = scope.value === "all" ? "all" : undefined;
+  query.tier = tier.value !== "all" ? tier.value : undefined;
+  query.service = service.value !== "all" ? service.value : undefined;
+  query.month = month.value ? String(month.value) : undefined;
+  query.all = availability.value === "all" ? "1" : undefined;
+  query.local = availability.value === "local" ? "1" : undefined;
+  Object.keys(query).forEach((key) => {
+    if (query[key] === undefined) delete query[key];
+  });
   router.replace({ query });
 });
-
-function toggleBookable() {
-  availability.value =
-    availability.value === "bookable" ? "all" : "bookable";
-  ui.toast(
-    availability.value === "bookable" ? "已开启只看可约" : "已显示全部专家"
-  );
-}
-
-function toggleService(id) {
-  if (month.value && id !== "讲座") month.value = 0;
-  service.value = service.value === id ? "all" : id;
-}
-
-function toggleMonth(value) {
-  month.value = month.value === value ? 0 : value;
-  if (month.value) service.value = "讲座";
-}
-
-function reset() {
-  tier.value = "all";
-  service.value = "all";
-  month.value = 0;
-  dept.value = "all";
-  search.value = "";
-  availability.value = "bookable";
-}
-
-function onCitySelected() {
-  scope.value = "nearby";
-}
 </script>

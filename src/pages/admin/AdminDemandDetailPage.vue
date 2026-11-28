@@ -175,12 +175,12 @@ const doctorOptions = computed(() => {
     .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 });
 
-function markContacted() {
+async function markContacted() {
   if (!contactNote.value.trim()) {
     ui.error("请填写联系记录。");
     return;
   }
-  const result = booking.contactDemand(demand.value.id, contactNote.value);
+  const result = await booking.contactDemand(demand.value.id, contactNote.value);
   if (!result.ok) {
     ui.error(result.message);
     return;
@@ -193,7 +193,7 @@ function onHospitalChange() {
   matchDraft.doctorId = "";
 }
 
-function matchDemand() {
+async function matchDemand() {
   if (demand.value.status === "pending") {
     ui.toast("请先标记已联系，再匹配资源");
     return;
@@ -216,7 +216,7 @@ function matchDemand() {
     ui.error("请选择协调日期。");
     return;
   }
-  const result = booking.matchDemand(demand.value.id, {
+  const result = await booking.matchDemand(demand.value.id, {
     hospitalId: hospital.id,
     hospitalName: hospital.name,
     doctorId: doctor.id,
@@ -240,7 +240,10 @@ async function closeDemand() {
     danger: true
   });
   if (!ok) return;
-  const result = booking.closeDemand(demand.value.id, demand.value.contactNote);
+  const result = await booking.closeDemand(
+    demand.value.id,
+    demand.value.contactNote
+  );
   if (!result.ok) ui.error(result.message);
   else ui.success("需求已关闭");
 }

@@ -1,28 +1,53 @@
 <template>
-  <button type="button" class="season-banner vue-season-banner" @click="openTheme">
-    <img :src="assetUrl(theme?.image || seasonalImage)" alt="" />
-    <span class="vue-season-banner__shade"></span>
-    <span class="vue-season-banner__content">
-      <span class="vue-season-banner__eyebrow">
-        <i>{{ month }}月</i>
-        <em>{{ hospitalName }} · 本月时令主题</em>
-      </span>
-      <strong>{{ headline }}</strong>
-      <small>{{ theme?.focus || seasonal?.focus }}</small>
-      <span class="vue-season-banner__topic">
-        <b>{{ topics.length }} 个</b> 本月在库课题
-        <i>查看主题</i>
-        <AppIcon name="arrowRight" :size="14" />
+  <section
+    v-if="topics.length"
+    class="season-banner season-banner--media season-banner--art"
+    :class="`season-tone--${seasonKey}`"
+    @click="openTheme"
+  >
+    <span class="season-banner__art" aria-hidden="true">
+      <i class="season-banner__glow"></i>
+      <i class="season-banner__ring season-banner__ring--outer"></i>
+      <i class="season-banner__ring season-banner__ring--inner"></i>
+      <i class="season-banner__spark season-banner__spark--one"></i>
+      <i class="season-banner__spark season-banner__spark--two"></i>
+      <span class="season-banner__glyph">
+        <AppIcon name="sparkles" :size="108" :stroke-width="0.7" />
       </span>
     </span>
-  </button>
+    <div class="season-banner__shade"></div>
+    <div class="season-banner__content">
+      <div class="season-banner__head">
+        <span class="season-banner__month">{{ month }}月</span>
+        <div>
+          <small>{{ hospitalName }} · 本月时令主题</small>
+          <strong>{{ headline }}</strong>
+        </div>
+        <button class="season-banner__cta" type="button" @click.stop="openTheme">
+          查看主题
+          <AppIcon name="arrowRight" :size="13" />
+        </button>
+      </div>
+      <p>{{ focus }}</p>
+      <div class="season-banner__topics">
+        <button
+          v-for="(topic, index) in topics.slice(0, 2)"
+          :key="`${topic.title}-${index}`"
+          type="button"
+          @click.stop="openTopic(index)"
+        >
+          <i>{{ topic.dept }}</i>
+          <span>{{ topic.title }}</span>
+        </button>
+      </div>
+    </div>
+  </section>
 </template>
 
 <script setup>
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useCatalogStore } from "@/stores/catalog";
-import { assetUrl } from "@/utils/assets";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
 import AppIcon from "./AppIcon.vue";
 
@@ -35,26 +60,27 @@ const catalog = useCatalogStore();
 const month = computed(() => props.month || getCurrentMonth());
 const hospitalId = computed(() => props.hospitalId || catalog.currentHospital?.id);
 const hospitalName = computed(
-  () => catalog.hospitalById(hospitalId.value)?.short || "当前医院"
+  () => catalog.hospitalById(hospitalId.value)?.short || "本院"
 );
 const seasonal = computed(
   () =>
     catalog.seasonal.find((item) => Number(item.month) === month.value) ||
     catalog.seasonal[0]
 );
-const theme = computed(() =>
-  catalog.themeFor(
-    hospitalId.value,
-    month.value
+const theme = computed(() => catalog.themeFor(hospitalId.value, month.value));
+const headline = computed(() =>
+  String(theme.value?.season || seasonal.value?.season || "").replace(
+    /^[（(][^）)]+[）)]\s*/,
+    ""
   )
 );
-const headline = computed(() => {
-  const value = theme.value?.season || seasonal.value?.season || "";
-  return value.replace(/^[（(][^）)]+[）)]\s*/, "");
+const focus = computed(() => theme.value?.focus || seasonal.value?.focus || "");
+const seasonKey = computed(() => {
+  if ([12, 1, 2].includes(month.value)) return "winter";
+  if ([3, 4, 5].includes(month.value)) return "spring";
+  if ([6, 7, 8].includes(month.value)) return "summer";
+  return "autumn";
 });
-const seasonalImage = computed(
-  () => `assets/themes/theme-${String(month.value).padStart(2, "0")}.jpg`
-);
 const topics = computed(() => {
   if (!theme.value) return [];
   return theme.value.topics.filter(
@@ -71,5 +97,12 @@ const topics = computed(() => {
 
 function openTheme() {
   router.push(`/themes/${month.value}`);
+}
+
+function openTopic(index) {
+  router.push({
+    path: `/themes/${month.value}`,
+    query: { topic: String(index) }
+  });
 }
 </script>

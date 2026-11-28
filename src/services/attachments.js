@@ -1,3 +1,6 @@
+import { isApiMode } from "@/config/runtime";
+import { fileApi } from "@/services/api";
+
 const DB_NAME = "pku_vue_attachments";
 const DB_VERSION = 1;
 const STORE = "files";
@@ -21,6 +24,18 @@ function openDatabase() {
 }
 
 export async function putAttachment(file) {
+  if (isApiMode()) {
+    const target = await fileApi.upload(file, { scope: "appointment-plan" });
+    return {
+      key: target.fileId,
+      fileId: target.fileId,
+      url: target.publicUrl,
+      name: file.name,
+      size: file.size,
+      type: file.type || guessType(file.name),
+      uploadedAt: new Date().toISOString()
+    };
+  }
   const db = await openDatabase();
   const key = `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await new Promise((resolve, reject) => {
@@ -63,6 +78,24 @@ export async function removeAttachment(key) {
 }
 
 export async function openAttachment(attachment) {
+  if (isApiMode()) {
+    const direct = attachment.url || attachment.publicUrl;
+    if (direct) {
+      const opened = window.open(direct, "_blank", "noopener,noreferrer");
+      if (!opened) throw new Error("浏览器拦截了新窗口，请允许弹窗后重试。");
+      return { mode: "preview", url: direct };
+    }
+    if (attachment.fileId || attachment.key) {
+      const payload = await fileApi.signedUrl(attachment.fileId || attachment.key);
+      const url =
+        payload?.url || payload?.downloadUrl || payload?.data?.url || "";
+      if (!url) throw new Error("附件地址已失效，请重新上传。");
+      const opened = window.open(url, "_blank", "noopener,noreferrer");
+      if (!opened) throw new Error("浏览器拦截了新窗口，请允许弹窗后重试。");
+      return { mode: "preview", url };
+    }
+    throw new Error("附件信息不完整，请重新上传。");
+  }
   const blob = await getAttachment(attachment.key);
   if (!blob) throw new Error("附件内容已失效，请重新上传。");
   const typedBlob = new Blob([blob], {

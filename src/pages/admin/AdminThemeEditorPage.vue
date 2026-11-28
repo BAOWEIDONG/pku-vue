@@ -174,7 +174,7 @@ function removeTopic(index) {
   draft.topics.splice(index, 1);
 }
 
-function save() {
+async function save() {
   if (!draft.season?.trim()) return ui.error("请填写时令名称。");
   if (!draft.focus?.trim()) return ui.error("请填写本月焦点。");
   if (!draft.coverageLabels.length) return ui.error("请至少添加一个覆盖城市。");
@@ -190,12 +190,13 @@ function save() {
     topic.coverageLabels = [...draft.coverageLabels];
     topic.professionalTitle = expert?.deptTitle || "";
   }
-  const saved = catalog.saveTheme({
+  const saved = await catalog.saveTheme({
     ...draft,
     hospitalId: theme.value.hospitalId,
     month: theme.value.month,
     active: true
   });
+  if (!saved) return ui.error("时令主题保存失败，请稍后重试。");
   booking.logOperation("保存时令主题", `${hospital.value?.name} · ${theme.value.month}月`, {
     entityType: "theme",
     entityId: saved.id,

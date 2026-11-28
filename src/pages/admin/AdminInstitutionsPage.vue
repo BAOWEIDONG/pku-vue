@@ -148,8 +148,8 @@ function edit(item) {
   editorOpen.value = true;
 }
 
-function save() {
-  const result = session.saveInstitutionAccount({
+async function save() {
+  const result = await session.saveInstitutionAccount({
     ...draft,
     contactPhone: draft.contactPhone || draft.phone,
     province: draft.province || "北京市",

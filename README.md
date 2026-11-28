@@ -32,6 +32,20 @@ npm run build
 npm run preview
 ```
 
+### API 模式联调（给后端同学）
+
+仓库内置零依赖 Mock API，按 `docs/API-CONTRACT.md` 实现了全部接口：
+
+```bash
+# 终端 1：Mock API（内存数据，重启恢复）
+npm run mock
+
+# 终端 2：前端以 API 模式运行
+VITE_API_MODE=api VITE_API_BASE_URL=http://localhost:4188/api/v1 npm run dev
+```
+
+联调通过后，把 `VITE_API_BASE_URL` 换成 Spring Boot 地址即可，页面与样式不动。
+
 ## 演示账号
 
 机构端：
@@ -91,13 +105,30 @@ npm run preview
 
 ## 后端接入
 
-当前版本是可独立运行的静态交互 Demo，前端所有数据入口集中在 `src/stores`。
-正式接入 Java / Spring Boot 时，页面和业务组件无需重写，只需将 store 内的数据
-读取与写入替换为 REST 调用。
+当前版本默认可独立运行的静态交互 Demo。生产接入层已内置：
 
-接口建议、DTO、状态机、权限校验与现有 action 的对应关系见：
+- `src/config/runtime.js`：读取 `VITE_API_MODE`、`VITE_API_BASE_URL` 等配置。
+- `src/services/http.js`：统一超时、取消、错误码、CSRF、Cookie、请求 ID 与微信请求头。
+- `src/services/endpoints.js`：Spring Boot REST 路径清单。
+- `src/services/api.js`：登录、目录、预约、提需、院方配置的 DTO 调用方法。
 
+复制 `.env.example` 为 `.env.local`，将 `VITE_API_MODE` 改为 `api` 并填写后端地址即可。
+演示模式不会发起业务 API 请求，仍使用浏览器种子数据。
+
+接口契约、字段级定义、错误码、状态机、权限矩阵与 store action 映射见：
+
+- [接口契约 API-CONTRACT.md](docs/API-CONTRACT.md)
 - [后端接入说明](docs/BACKEND-INTEGRATION.md)
+
+### 前后端分工
+
+| 层 | 位置 | 说明 |
+|---|---|---|
+| 页面 / 组件 | `src/pages`、`src/components` | 只读 Pinia 缓存、调用 store action，不直接请求接口 |
+| 状态与展示逻辑 | `src/stores` | 两种模式共用；API 模式下写操作返回 Promise |
+| 远端适配 | `src/repositories/remote.js` | 接口编排、DTO 归一化、错误收敛 |
+| 请求层 | `src/services/http.js` | 超时、取消、CSRF、Cookie、请求头、错误码 |
+| 契约参考实现 | `mock-server/index.mjs` | 可运行的接口样例，Java 端可照此实现 |
 
 ## 部署
 
@@ -120,10 +151,11 @@ src/
   layouts/           机构端与院方端外壳
   pages/             机构端页面
   pages/admin/       院方工作台页面
-  repositories/      本地持久化适配器
-  services/          附件与外部服务
+  repositories/      本地存储与远端数据仓库
+  services/          请求层、接口定义、映射器、附件
   stores/            session / catalog / booking / ui
   utils/             日期、履约范围、图片与资源地址
+mock-server/         零依赖 Mock API（接口契约参考实现）
 tests/unit/          日期与履约规则单元测试
 ```
 

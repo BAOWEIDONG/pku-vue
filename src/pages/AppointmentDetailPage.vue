@@ -352,8 +352,8 @@ function onProvinceChange() {
   addressDraft.city = cities.value[0] || "";
 }
 
-function saveAddress() {
-  const result = booking.updateAppointmentAddress(
+async function saveAddress() {
+  const result = await booking.updateAppointmentAddress(
     appointment.value.id,
     addressDraft
   );
@@ -373,13 +373,13 @@ async function confirmPlan() {
     confirmText: "确认无误"
   });
   if (!ok) return;
-  const result = booking.confirmPlan(appointment.value.id);
+  const result = await booking.confirmPlan(appointment.value.id);
   if (!result.ok) ui.error(result.message);
   else ui.success("方案已确认");
 }
 
-function submitRevision() {
-  const result = booking.requestRevision(
+async function submitRevision() {
+  const result = await booking.requestRevision(
     appointment.value.id,
     revisionNote.value
   );
@@ -400,8 +400,8 @@ function openCancel() {
   cancelOpen.value = true;
 }
 
-function submitCancel() {
-  const result = booking.cancelAppointment(
+async function submitCancel() {
+  const result = await booking.cancelAppointment(
     appointment.value.id,
     cancelReason.value
   );

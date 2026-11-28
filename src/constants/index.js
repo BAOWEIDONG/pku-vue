@@ -55,12 +55,12 @@ export const TIER_ORDER = ["elite", "director", "specialist"];
 export const CLIENT_TIER_ORDER = ["specialist", "director", "elite"];
 
 export const SERVICES = Object.freeze([
-  { id: "讲座", label: "健康讲座", short: "讲座", desc: "主题分享 + 现场问答" },
-  { id: "健康咨询", label: "健康咨询", short: "巡诊", desc: "健康筛查 + 现场咨询" },
+  { id: "讲座", label: "健康讲座", short: "健康讲座", desc: "主题分享 + 现场问答" },
+  { id: "健康咨询", label: "健康咨询", short: "健康咨询", desc: "健康筛查 + 现场咨询" },
   {
     id: "1V1报告解读",
-    label: "1V1 报告解读",
-    short: "1V1",
+    label: "1V1报告解读",
+    short: "1V1报告解读",
     desc: "报告解读 · 一对一咨询"
   }
 ]);

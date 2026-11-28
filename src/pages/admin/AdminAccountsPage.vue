@@ -224,8 +224,8 @@ function onRoleChange() {
   if (draft.role === "superadmin") draft.hospitalId = "";
 }
 
-function save() {
-  const result = session.saveAdminAccount({
+async function save() {
+  const result = await session.saveAdminAccount({
     ...draft,
     username: draft.username
   });
@@ -245,7 +245,7 @@ function save() {
 }
 
 async function toggle(item) {
-  const result = session.toggleAdminActive(item.username);
+  const result = await session.toggleAdminActive(item.username);
   if (!result.ok) {
     ui.error(result.message);
     return;

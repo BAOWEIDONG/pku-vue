@@ -142,7 +142,7 @@ function onProvinceChange() {
   draft.city = cities.value[0] || "";
 }
 
-function save() {
+async function save() {
   if (!draft.name || !draft.contactPhone || !draft.address) {
     ui.error("请填写医院名称、联系电话和地址。");
     return;
@@ -151,7 +151,11 @@ function save() {
     ui.error("请填写医院经纬度。");
     return;
   }
-  const saved = catalog.saveHospital(draft);
+  const saved = await catalog.saveHospital(draft);
+  if (!saved) {
+    ui.error("医院资料保存失败，请稍后重试。");
+    return;
+  }
   booking.logOperation(
     draft.id ? "编辑医院资料" : "新增医院",
     `${saved.name} · ${saved.contactPhone} · ${saved.lat},${saved.lng}`,

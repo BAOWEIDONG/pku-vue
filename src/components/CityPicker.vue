@@ -123,10 +123,10 @@ function chooseQuick(item) {
   city.value = item.city;
 }
 
-function apply() {
+async function apply() {
   catalog.selectCity(province.value, city.value);
-  if (session.isClientLoggedIn) {
-    session.updateProfile({
+  if (session.isClientLoggedIn && session.currentUser?.profileCompleted) {
+    await session.updateProfile({
       ...session.currentUser,
       province: province.value,
       city: city.value

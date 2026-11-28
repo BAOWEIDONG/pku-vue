@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import { useSessionStore } from "@/stores/session";
+import { setPageScrollNavigating } from "@/composables/usePageScroll";
 
 const routes = [
   {
@@ -31,7 +32,8 @@ const routes = [
       {
         path: "experts/:id",
         name: "ExpertDetail",
-        component: () => import("@/pages/ExpertDetailPage.vue")
+        component: () => import("@/pages/ExpertDetailPage.vue"),
+        meta: { hideTopbar: true, hideTabbar: true }
       },
       {
         path: "themes",
@@ -41,13 +43,14 @@ const routes = [
       {
         path: "themes/:month",
         name: "ThemeDetail",
-        component: () => import("@/pages/ThemeDetailPage.vue")
+        component: () => import("@/pages/ThemeDetailPage.vue"),
+        meta: { hideTopbar: true, hideTabbar: true }
       },
       {
         path: "booking",
         name: "Booking",
         component: () => import("@/pages/BookingPage.vue"),
-        meta: { requireClient: true, hideTabbar: true }
+        meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "appointments",
@@ -59,7 +62,7 @@ const routes = [
         path: "appointments/:id",
         name: "AppointmentDetail",
         component: () => import("@/pages/AppointmentDetailPage.vue"),
-        meta: { requireClient: true, hideTabbar: true }
+        meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "demands",
@@ -71,13 +74,13 @@ const routes = [
         path: "demands/new",
         name: "DemandNew",
         component: () => import("@/pages/DemandNewPage.vue"),
-        meta: { requireClient: true, hideTabbar: true }
+        meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "demands/:id",
         name: "DemandDetail",
         component: () => import("@/pages/DemandDetailPage.vue"),
-        meta: { requireClient: true, hideTabbar: true }
+        meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "me",
@@ -227,6 +230,7 @@ const router = createRouter({
 });
 
 router.beforeEach((to) => {
+  setPageScrollNavigating(true);
   const session = useSessionStore();
   if (to.meta.requireClient && !session.isClientLoggedIn) {
     return { path: "/login", query: { redirect: to.fullPath } };
@@ -248,6 +252,10 @@ router.beforeEach((to) => {
     }
   }
   return true;
+});
+
+router.afterEach(() => {
+  setPageScrollNavigating(false);
 });
 
 router.afterEach((to) => {

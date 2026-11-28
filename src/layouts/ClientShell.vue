@@ -1,6 +1,6 @@
 <template>
   <div class="app-frame">
-    <header class="topbar" :class="{ 'is-minimal': route.meta.hideTopbar }">
+    <header v-if="!route.meta.hideTopbar" class="topbar">
       <RouterLink to="/" class="topbar__brand" aria-label="返回首页">
         <img :src="logoUrl()" alt="北京大学国际医院" />
         <span>
@@ -22,9 +22,24 @@
         </RouterLink>
       </div>
     </header>
-    <main class="app-content" :class="{ 'has-tabbar': !route.meta.hideTabbar }">
+    <main
+      class="app-content"
+      :class="{
+        'has-tabbar': !route.meta.hideTabbar,
+        'is-fullscreen-route': route.meta.hideTopbar
+      }"
+    >
       <RouterView v-slot="{ Component, route: currentRoute }">
-        <KeepAlive :include="['HomePage', 'ExpertsPage', 'AppointmentsPage']">
+        <KeepAlive
+          :include="[
+            'HomePage',
+            'ExpertsPage',
+            'AppointmentsPage',
+            'DemandsPage',
+            'ThemesPage',
+            'MePage'
+          ]"
+        >
           <component :is="Component" :key="currentRoute.name || currentRoute.path" />
         </KeepAlive>
       </RouterView>

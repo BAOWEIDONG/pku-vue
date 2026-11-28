@@ -197,10 +197,10 @@ function onProvinceChange() {
   form.city = cities.value[0] || "";
 }
 
-function submit() {
+async function submit() {
   submitting.value = true;
   const hospital = catalog.hospitalById(form.targetHospitalId);
-  const result = booking.createDemand({
+  const result = await booking.createDemand({
     ...form,
     targetHospitalName:
       form.targetType === "group" ? "集团企康办" : hospital?.name || "",

@@ -1,5 +1,22 @@
 # Vue 前端与 Java / Spring Boot 后端接入说明
 
+> 完整字段级约定、错误码、状态机与请求/响应示例见
+> [接口契约（API-CONTRACT.md）](./API-CONTRACT.md)。
+> 本文说明前端代码结构与接入步骤。
+
+## 一分钟接入
+
+```bash
+# 1) 本地验证：启动内置 Mock API（零依赖，内存数据）
+npm run mock
+
+# 2) 以 API 模式启动前端
+VITE_API_MODE=api VITE_API_BASE_URL=http://localhost:4188/api/v1 npm run dev
+```
+
+联调通过后，把 `VITE_API_BASE_URL` 换成 Spring Boot 服务地址即可，
+页面、路由、样式、交互均无需改动。
+
 ## 目标
 
 保留当前 Vue 页面、路由、交互与品牌样式不变，将 Pinia store 中的数据操作替换
@@ -41,6 +58,67 @@
   "requestId": "req-20261127-001"
 }
 ```
+
+## 前端 API 接入层
+
+生产接口配置位于 `.env.local`：
+
+```bash
+VITE_API_MODE=api
+VITE_API_BASE_URL=https://api.example.com/api/v1
+VITE_AUTH_MODE=cookie
+VITE_API_TIMEOUT_MS=15000
+VITE_CLIENT_VERSION=20261127-1
+```
+
+前端调用入口：
+
+```js
+import {
+  authApi,
+  catalogApi,
+  appointmentApi,
+  demandApi,
+  adminApi
+} from "@/services/api";
+```
+
+`http.js` 已统一处理：
+
+- `credentials: include` 与 Cookie 会话。
+- `X-XSRF-TOKEN` 自动读取与 403 刷新重试。
+- `X-Request-Id`、`X-Client-Version`、`X-Client-Platform`。
+- 微信环境自动附加 `X-WeChat-Version`。
+- 超时、取消、网络错误、业务错误码统一转换为 `ApiError`。
+- 预约创建自动附加 `Idempotency-Key`。
+
+演示模式 `VITE_API_MODE=demo` 不调用以上业务接口；切换 `api` 后，后端只需按本文件
+路径与 DTO 实现，页面组件与品牌 UI 不需要改动。
+
+### 数据流（API 模式）
+
+```text
+页面组件（同步读取 Pinia 缓存）
+   ↑
+Pinia store（session / catalog / booking）
+   ↓ 仅 API 模式
+src/repositories/remote.js（DTO 归一化 + 错误收敛）
+   ↓
+src/services/api.js → http.js → Spring Boot
+```
+
+- 启动：`session.hydrate()` → `catalog.hydrateApi()` → 已登录时 `booking.hydrateApi()`。
+- 写入：调用接口 → 用服务端返回值覆盖缓存 → 页面 computed 自动刷新。
+- 演示模式：相同 action 直接操作 localStorage，逻辑与文案完全一致，
+  因此页面里统一写成 `await store.action()`，两种模式都能工作。
+- 字段兼容：`camelize()` 自动把 `snake_case` 转成 camelCase；
+  `listOf()` 兼容 `items / records / list / content / rows` 与 MyBatis-Plus `Page<T>`。
+
+### 本版本选择「服务端为准」的原因
+
+预约、号源、取消窗口等规则必须由服务端裁决。V1 采用“写后以服务端返回覆盖缓存”，
+避免前后端各写一套规则导致状态不一致；后续若需要更快的交互反馈，
+可在 `remote.js` 外层加乐观更新与回滚，store 与页面无需修改。
 
 ## 核心接口
 

@@ -1,51 +1,50 @@
 <template>
-  <article
-    class="expert-card vue-expert-card"
-    :class="{ 'is-compact': compact }"
-    role="button"
-    tabindex="0"
-    @click="open"
-    @keydown.enter="open"
-  >
-    <div class="expert-card__media">
+  <button type="button" class="expert-card" @click="open">
+    <span class="expert-card__media">
       <img
-        :src="assetUrl(expert.photoCard || expert.photo || expert.avatar)"
+        :src="expertAvatarUrl(expert)"
         :alt="expert.name"
         loading="lazy"
         decoding="async"
       />
-      <span class="tier-tag" :class="`tier-tag--${expert.tier}`">
+      <span class="expert-card__tier tier-tag" :class="`tier-tag--${expert.tier}`">
         {{ tierMeta(expert.tier).short }}
       </span>
-      <span class="expert-card__bookable" :class="{ 'is-full': !bookable }">
-        <i></i>
-        {{ bookable ? `可约 ${remaining} 天` : "暂无可约日" }}
-      </span>
-    </div>
-    <div class="expert-card__body">
-      <div class="expert-card__head">
-        <div>
-          <h3>{{ expert.name }}</h3>
-          <p>{{ expert.deptTitle || expert.dept }}</p>
-        </div>
-        <AppIcon name="chevronRight" :size="17" />
-      </div>
-      <div class="expert-card__hospital">
-        <AppIcon name="hospital" :size="14" />
-        <strong>{{ expert.hospital }}</strong>
-      </div>
-      <p class="expert-card__intro">{{ expert.specialty }}</p>
-      <div class="expert-card__services">
-        <span v-for="service in expert.services" :key="service">
-          {{ service === "健康咨询" ? "巡诊" : service === "1V1报告解读" ? "1V1" : service }}
+    </span>
+    <span class="expert-card__body">
+      <span class="expert-card__head">
+        <span>
+          <strong>{{ expert.name }}</strong>
+          <i>{{ expert.deptTitle || expert.dept }}</i>
         </span>
-      </div>
-      <div v-if="monthTopics.length" class="expert-card__month">
-        <AppIcon name="sparkles" :size="14" />
-        <span>{{ currentMonth }}月时令 · {{ monthTopics[0].title }}</span>
-      </div>
-    </div>
-  </article>
+        <span class="expert-card__avail" :class="bookable ? 'is-open' : 'is-full'">
+          <template v-if="bookable">
+            {{ month ? `${month}月` : "" }}可约 {{ formatMonthDay(nextDate) }}
+          </template>
+          <template v-else>
+            {{ month ? `${month}月暂无号源` : "暂无号源" }}
+          </template>
+        </span>
+      </span>
+      <span class="expert-card__hospital">
+        <AppIcon name="building" :size="12" />
+        <strong class="hospital-name">{{ expert.hospital }}</strong>
+        <template v-if="expert.dept"> · {{ expert.dept }}</template>
+      </span>
+      <span class="expert-card__intro">{{ expertSpecialty(expert) }}</span>
+      <span class="expert-card__foot">
+        <span class="expert-card__services">
+          <span v-for="service in shownServices" :key="service">
+            {{ serviceShortLabel(service) }}
+          </span>
+        </span>
+        <span class="expert-card__more">
+          详情
+          <AppIcon name="chevronRight" :size="11" />
+        </span>
+      </span>
+    </span>
+  </button>
 </template>
 
 <script setup>
@@ -53,23 +52,29 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useCatalogStore } from "@/stores/catalog";
 import { tierMeta } from "@/utils/coverage";
-import { assetUrl } from "@/utils/assets";
-import { currentMonth as getCurrentMonth } from "@/utils/date";
+import {
+  expertAvatarUrl,
+  expertSpecialty,
+  formatMonthDay,
+  serviceShortLabel
+} from "@/utils/expert";
 import AppIcon from "./AppIcon.vue";
 
 const props = defineProps({
   expert: { type: Object, required: true },
-  compact: Boolean,
   month: { type: Number, default: 0 }
 });
 const router = useRouter();
 const catalog = useCatalogStore();
-const currentMonth = computed(() => props.month || getCurrentMonth());
-const dates = computed(() => catalog.availableDatesForExpert(props.expert.id));
+const dates = computed(() =>
+  catalog.availableDatesForExpert(props.expert.id, {
+    month: props.month
+  })
+);
 const bookable = computed(() => dates.value.length > 0);
-const remaining = computed(() => dates.value.length);
-const monthTopics = computed(() =>
-  catalog.topicsForExpert(props.expert, currentMonth.value)
+const nextDate = computed(() => dates.value[0]?.date || "");
+const shownServices = computed(() =>
+  props.month ? ["讲座"] : props.expert.services || []
 );
 
 function open() {

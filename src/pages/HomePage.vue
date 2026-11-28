@@ -1,332 +1,371 @@
 <template>
-  <div class="screen home-screen">
-    <section class="hero vue-home-hero">
-      <img class="hero__media" :src="heroUrl()" alt="北京大学国际医院" />
-      <div class="vue-home-hero__scrim"></div>
-      <div class="vue-home-hero__content">
-        <div class="home-hospital">
-          <button type="button" class="home-hospital__main" @click="showHospital = true">
-            <span class="home-hospital__pin">
-              <AppIcon name="location" :size="19" />
+  <div class="screen">
+    <section class="hero">
+      <div class="hero__media">
+        <img
+          :src="heroUrl()"
+          alt="北京大学国际医院"
+          width="960"
+          height="411"
+          fetchpriority="high"
+          decoding="async"
+        />
+      </div>
+      <div class="hero__content">
+        <div class="hero-hospital">
+          <span class="hero-hospital__pin">
+            <AppIcon name="location" :size="15" />
+          </span>
+          <span class="hero-hospital__body">
+            <span class="hero-hospital__meta">
+              <small>{{ hospitalMeta }}</small>
             </span>
-            <span>
-              <small>
-                {{
-                  distanceLabel
-                    ? `距您 ${distanceLabel} · 附近优先`
-                    : "当前履约医院 · 附近优先"
-                }}
-              </small>
-              <strong>{{ catalog.currentHospital?.name || "请选择医院" }}</strong>
+            <span class="hero-hospital__select-wrap">
+              <span class="hero-hospital__selected-name" :title="currentHospitalName">
+                {{ currentHospitalName }}
+              </span>
+              <select
+                :value="catalog.currentHospital?.id || ''"
+                aria-label="切换履约医院"
+                @change="selectHospital"
+              >
+                <option
+                  v-for="hospital in catalog.activeHospitals"
+                  :key="hospital.id"
+                  :value="hospital.id"
+                >
+                  {{ hospital.name }}
+                </option>
+              </select>
+              <span class="hero-hospital__chevron">
+                <AppIcon name="chevronDown" :size="13" />
+              </span>
             </span>
-            <AppIcon name="chevronDown" :size="17" />
+          </span>
+          <button
+            class="hero-hospital__city"
+            :class="{ 'is-needed': locationNeedsCity }"
+            type="button"
+            @click="showCity = true"
+          >
+            {{ hasManualCity ? "改城市" : "选择城市" }}
           </button>
-          <button type="button" class="home-hospital__city" @click="showCity = true">
-            {{ catalog.currentCity.replace("市", "") }}
-            <AppIcon name="chevronDown" :size="13" />
+          <button
+            class="hero-hospital__locate"
+            type="button"
+            aria-label="重新定位"
+            title="重新定位"
+            @click="locateOnce(true)"
+          >
+            <AppIcon name="location" :size="15" />
           </button>
         </div>
-        <div class="vue-home-hero__copy">
-          <span class="hero-kicker"><i></i> 白大褂到企 · 名医入企计划</span>
-          <h1>把医学专家<br /><em>请到企业身边</em></h1>
-          <p>
-            面向保险公司与企业，提供健康讲座、健康咨询与 1V1
-            报告解读。按医院、科室和时令主题精准匹配专家，院方项目组全程跟进。
-          </p>
-          <div class="hero-actions">
-            <button type="button" class="btn btn--accent" @click="startBooking">
-              发起活动预约
-              <AppIcon name="arrowRight" :size="16" />
-            </button>
-            <RouterLink to="/experts" class="btn btn--glass">浏览专家库</RouterLink>
+
+        <span class="hero__kicker"><i></i> 白大褂到企 · 名医入企计划</span>
+        <h1>把医学专家<br /><em>请到企业身边</em></h1>
+        <p>
+          面向保险公司与企业，提供讲座、健康咨询与 1V1
+          报告解读。按医院、科室与时令主题匹配专家，院方项目组全程跟进。
+        </p>
+        <div class="hero__actions">
+          <button class="btn btn--accent" type="button" @click="startBooking">
+            发起活动预约
+            <AppIcon name="arrowRight" :size="15" />
+          </button>
+          <RouterLink to="/experts" class="btn btn--glass">浏览专家库</RouterLink>
+        </div>
+        <div class="hero__metrics">
+          <div>
+            <strong>{{ metrics.experts }}<span>位</span></strong>
+            <small>本院专家</small>
+          </div>
+          <div>
+            <strong>{{ metrics.departments }}<span>个</span></strong>
+            <small>覆盖科室</small>
+          </div>
+          <div>
+            <strong>{{ metrics.topics }}<span>个</span></strong>
+            <small>本月课题</small>
           </div>
         </div>
-        <div class="vue-home-metrics">
-          <div><strong>{{ stats.experts }}<small>位</small></strong><span>本院在库专家</span></div>
-          <div><strong>{{ stats.departments }}<small>个</small></strong><span>覆盖科室方向</span></div>
-          <div><strong>{{ stats.topics }}<small>个</small></strong><span>本月时令课题</span></div>
-        </div>
       </div>
     </section>
 
-    <div class="home-scope-row">
-      <div class="segmented segmented--scope">
-        <button
-          type="button"
-          :class="{ 'is-active': scope === 'nearby' }"
-          @click="scope = 'nearby'"
-        >
-          本院可约
-          <span>{{ nearbyCount }}</span>
-        </button>
-        <button
-          type="button"
-          :class="{ 'is-active': scope === 'all' }"
-          @click="scope = 'all'"
-        >
-          全部地区可约
-          <span>{{ allCount }}</span>
-        </button>
-      </div>
-      <RouterLink to="/experts" class="text-link">
-        全部专家
-        <AppIcon name="chevronRight" :size="14" />
-      </RouterLink>
-    </div>
-
-    <section class="section home-services">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow"><i></i> 到企服务</span>
-          <h2>三类服务，按需预约</h2>
-        </div>
-        <RouterLink to="/demands/new" class="text-link">没有合适资源？提需</RouterLink>
-      </div>
-      <div class="service-card-grid">
-        <button
-          v-for="item in serviceCards"
-          :key="item.id"
-          type="button"
-          class="service-card"
-          :class="`is-${item.tone}`"
-          @click="browseService(item.id)"
-        >
-          <span class="service-card__icon">
-            <AppIcon :name="item.icon" :size="22" />
-          </span>
-          <strong>{{ item.label }}</strong>
-          <small>{{ item.desc }}</small>
-          <em>{{ item.count }} 位可约</em>
-        </button>
-      </div>
-    </section>
+    <SeasonalBanner :hospital-id="catalog.currentHospital?.id" :month="currentMonth" />
 
     <section class="section">
       <div class="section-head">
         <div>
-          <span class="eyebrow"><i></i> 专家梯队</span>
-          <h2>按项目规格选择专家</h2>
-        </div>
-        <span>点击查看全部</span>
-      </div>
-      <div class="tier-rail no-edge-clip">
-        <button
-          v-for="tier in tierCards"
-          :key="tier.id"
-          type="button"
-          class="tier-card"
-          :class="`is-${tier.id}`"
-          @click="browseTier(tier.id)"
-        >
-          <span class="tier-card__top">
-            <i :class="`tier-dot tier-dot--${tier.id}`">{{ tier.short }}</i>
-            <em>{{ tier.count }} 位</em>
-          </span>
-          <strong>{{ tier.title }}</strong>
-          <p>{{ tier.desc }}</p>
-          <small>{{ tier.lead }}</small>
-        </button>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow"><i></i> 时令健康主题</span>
-          <h2>{{ currentMonth }}月专家讲堂</h2>
-        </div>
-        <RouterLink :to="`/themes/${currentMonth}`" class="text-link">
-          查看主题
-          <AppIcon name="chevronRight" :size="14" />
-        </RouterLink>
-      </div>
-      <div class="section-gutter">
-        <SeasonalBanner :month="currentMonth" />
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow"><i></i> 推荐专家</span>
-          <h2>{{ scope === "nearby" ? "本院可预约专家" : "当前城市可履约专家" }}</h2>
+          <h2>{{ catalog.preferences.hospitalId ? "该院可预约专家" : "就近可预约专家" }}</h2>
+          <p>{{ nearbySummary }}</p>
         </div>
         <RouterLink to="/experts" class="text-link">
-          查看全部
+          全部专家
           <AppIcon name="chevronRight" :size="14" />
         </RouterLink>
       </div>
-      <div v-if="homeExperts.length" class="expert-stack section-gutter">
-        <ExpertCard
-          v-for="expert in homeExperts"
+      <div v-if="nearbyExperts.length" class="expert-mini-list">
+        <ExpertMini
+          v-for="expert in nearbyExperts"
           :key="expert.id"
           :expert="expert"
         />
       </div>
-      <div v-else class="section-gutter">
-        <EmptyState
-          title="当前条件下暂无专家"
-          description="可以切换医院或城市，也可以提交提需由院方协调资源。"
+      <div v-else class="inline-empty">
+        该院近期暂无号源，可切换医院查看，或发起提需由院方协调。
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>三级专家资源</h2>
+          <p>按活动规格与预约周期匹配</p>
+        </div>
+      </div>
+      <div class="tier-row">
+        <button
+          v-for="tier in tierCards"
+          :key="tier.id"
+          class="tier-card"
+          :class="`tier-card--${tier.id}`"
+          type="button"
+          @click="browseTier(tier.id)"
         >
-          <RouterLink to="/demands/new" class="btn btn--primary btn--sm">
-            发起提需
-          </RouterLink>
-        </EmptyState>
+          <span class="tier-card__tag">{{ tier.tag }}</span>
+          <strong>{{ tier.short }}</strong>
+          <span class="tier-card__count">{{ tier.count }} 位专家</span>
+          <small>{{ tier.open }} 位近期可约 · {{ tier.leadDays }} 天预约周期</small>
+          <span class="tier-card__arrow">
+            <AppIcon name="chevronRight" :size="14" />
+          </span>
+        </button>
       </div>
     </section>
 
-    <section class="value-grid section-gutter">
-      <div>
-        <AppIcon name="shield" :size="21" />
-        <strong>院方直连</strong>
-        <small>接单后展示项目负责人</small>
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>到企服务类型</h2>
+          <p>讲座、健康咨询与 1V1 报告解读</p>
+        </div>
       </div>
-      <div>
-        <AppIcon name="calendar" :size="21" />
-        <strong>真实号源</strong>
-        <small>按专家与整天日期配置</small>
-      </div>
-      <div>
-        <AppIcon name="file" :size="21" />
-        <strong>方案留痕</strong>
-        <small>确认、修改与推送可追踪</small>
+      <div class="service-grid">
+        <button
+          v-for="(card, index) in serviceCards"
+          :key="card.id"
+          class="service-card"
+          type="button"
+          @click="browseService(card.id)"
+        >
+          <span class="service-card__num">0{{ index + 1 }}</span>
+          <span class="service-card__icon">
+            <AppIcon :name="card.icon" :size="19" />
+          </span>
+          <strong>{{ card.label }}</strong>
+          <p>{{ card.desc }}</p>
+          <span class="service-card__count">{{ card.count }} 位本院专家可服务</span>
+        </button>
       </div>
     </section>
 
-    <footer class="home-footer">
-      <div>
-        <img :src="logoUrl()" alt="北京大学国际医院" />
-        <p>北京大学国际医院 · 名医入企项目组</p>
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>从预约到到企</h2>
+          <p>机构与院方双向确认，过程可追踪</p>
+        </div>
       </div>
-      <RouterLink to="/admin/login" class="home-footer__admin">
-        院方工作台
-        <AppIcon name="chevronRight" :size="14" />
+      <div class="flow-card">
+        <div v-for="(step, index) in flowSteps" :key="step.title" class="flow-card__step">
+          <span>0{{ index + 1 }}</span>
+          <div>
+            <strong>{{ step.title }}</strong>
+            <p>{{ step.desc }}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="demand-cta">
+      <span class="demand-cta__icon">
+        <AppIcon name="sparkles" :size="20" />
+      </span>
+      <div>
+        <strong>没有合适的专家？</strong>
+        <p>提交提需单，说明活动主题与人群，医院运营会电话沟通并协助匹配。</p>
+      </div>
+      <RouterLink to="/demands/new" class="btn btn--primary btn--sm">发起提需</RouterLink>
+    </section>
+
+    <p class="source-note">
+      专家资料、医院与服务信息参考院方整理表（2026-11-24），仅用于本演示。实际出讲专家、号源与排期以院方最终确认为准。
+    </p>
+    <section class="hospital-entry-section">
+      <RouterLink to="/admin/login" class="hospital-entry">
+        <span class="hospital-entry__icon">
+          <AppIcon name="shield" :size="19" />
+        </span>
+        <span class="hospital-entry__copy">
+          <strong>院方工作台</strong>
+          <small>超级管理员 · 医院运营人员登录</small>
+        </span>
+        <AppIcon name="arrowRight" :size="16" />
       </RouterLink>
-      <small>本页面用于企业健康服务预约演示</small>
-    </footer>
+    </section>
 
-    <HospitalSwitcher v-model="showHospital" />
-    <CityPicker v-model="showCity" />
+    <CityPicker v-model="showCity" @selected="onCitySelected" />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { SERVICE_IDS, SERVICES, TIERS } from "@/constants";
+import { SERVICE_IDS, SERVICES, TIERS, TIER_ORDER } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
-import { heroUrl, logoUrl } from "@/utils/assets";
-import { unique } from "@/utils/coverage";
+import { heroUrl } from "@/utils/assets";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
-import ExpertCard from "@/components/ExpertCard.vue";
+import ExpertMini from "@/components/ExpertMini.vue";
 import SeasonalBanner from "@/components/SeasonalBanner.vue";
-import HospitalSwitcher from "@/components/HospitalSwitcher.vue";
 import CityPicker from "@/components/CityPicker.vue";
-import EmptyState from "@/components/EmptyState.vue";
 
 defineOptions({ name: "HomePage" });
+usePageScroll("Home");
 
 const router = useRouter();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
-const showHospital = ref(false);
 const showCity = ref(false);
-const scope = ref("nearby");
 const currentMonth = computed(() => getCurrentMonth());
 
-const baseExperts = computed(() =>
-  catalog.filteredExperts({
-    scope: scope.value,
-    hospitalId: catalog.currentHospital?.id || "",
-    availability: "all"
-  })
+const currentHospital = computed(() => catalog.currentHospital);
+const currentHospitalName = computed(
+  () => currentHospital.value?.name || "请选择医院"
 );
-const nearbyCount = computed(
-  () =>
-    catalog.filteredExperts({
-      scope: "nearby",
-      hospitalId: catalog.currentHospital?.id || "",
-      availability: "bookable"
-    }).length
+const hasManualCity = computed(
+  () => catalog.preferences.locationStatus === "manual"
 );
-const allCount = computed(
-  () => catalog.filteredExperts({ scope: "all", availability: "bookable" }).length
+const locationNeedsCity = computed(() =>
+  ["denied", "error", "unsupported"].includes(catalog.preferences.locationStatus)
 );
-const homeExperts = computed(() => baseExperts.value.slice(0, 6));
-const stats = computed(() => {
-  const experts =
-    scope.value === "nearby"
-      ? catalog.publishedExperts.filter(
-          (expert) => expert.hospitalId === catalog.currentHospital?.id
-        )
-      : catalog.publishedExperts.filter((expert) =>
-          catalog.activeHospitals.some(
-            (hospital) => hospital.id === expert.hospitalId
-          )
-        );
+const hospitalMeta = computed(() => {
+  const status = catalog.preferences.locationStatus;
+  if (status === "manual") {
+    return `手动城市 · ${catalog.currentProvince.replace("市", "")}${
+      catalog.currentCity !== catalog.currentProvince
+        ? ` / ${catalog.currentCity.replace("市", "")}`
+        : ""
+    }`;
+  }
+  if (status === "denied" || status === "error" || status === "unsupported") {
+    return "未获取定位 · 选择城市";
+  }
+  if (status === "locating") return "定位中…";
+  if (catalog.preferences.coords && currentHospital.value?.distanceKm != null) {
+    const km = currentHospital.value.distanceKm;
+    return `按当前位置推荐 · ${km < 1 ? "小于1km" : `${km.toFixed(1)}km`}`;
+  }
+  if (status === "located") return "按当前位置推荐";
+  return "定位后推荐最近医院";
+});
+
+const hospitalExperts = computed(() =>
+  catalog.publishedExperts.filter(
+    (expert) => expert.hospitalId === currentHospital.value?.id
+  )
+);
+const metrics = computed(() => {
+  const departments = new Set(
+    hospitalExperts.value.map((expert) => expert.dept).filter(Boolean)
+  );
+  const theme = currentHospital.value
+    ? catalog.themeFor(currentHospital.value.id, currentMonth.value)
+    : null;
+  const topics = (theme?.topics || []).filter(
+    (topic) =>
+      topic.active !== false &&
+      catalog.themeAvailableInCity(
+        theme,
+        catalog.currentProvince,
+        catalog.currentCity,
+        topic
+      )
+  );
   return {
-    experts: experts.length,
-    departments: unique(experts.map((expert) => expert.dept)).length,
-    topics: experts.filter(
-      (expert) => catalog.topicsForExpert(expert, currentMonth.value).length
-    ).length
+    experts: hospitalExperts.value.length,
+    departments: departments.size,
+    topics: topics.length
   };
 });
-const distanceLabel = computed(() => {
-  const value = catalog.currentHospital?.distanceKm;
-  if (value == null) return "";
-  return value < 1 ? "小于 1km" : `${value.toFixed(1)}km`;
-});
-const serviceCards = computed(() =>
-  SERVICE_IDS.map((id, index) => {
-    const meta = SERVICES.find((item) => item.id === id);
-    return {
-      ...meta,
-      icon: ["sparkles", "shield", "file"][index],
-      tone: ["blue", "green", "orange"][index],
-      count: catalog.filteredExperts({
-        scope: scope.value,
-        hospitalId: catalog.currentHospital?.id || "",
-        service: id,
-        availability: "bookable"
-      }).length
-    };
-  })
+const nearbyExperts = computed(() =>
+  catalog
+    .filteredExperts({
+      scope: "nearby",
+      hospitalId: currentHospital.value?.id || "",
+      availability: "bookable"
+    })
+    .slice(0, 4)
+);
+const nearbySummary = computed(
+  () =>
+    `${currentHospital.value?.name || "就近医院"} · ${nearbyExperts.value.length} 位近期可约 · 专业医生优先`
 );
 const tierCards = computed(() =>
-  ["specialist", "director", "elite"].map((id) => {
-    const meta = TIERS[id];
-    const items = catalog.filteredExperts({
-      scope: scope.value,
-      hospitalId: catalog.currentHospital?.id || "",
-      tier: id
-    });
+  TIER_ORDER.map((id) => {
+    const tier = TIERS[id];
+    const all = hospitalExperts.value.filter((expert) => expert.tier === id);
+    const open = all.filter((expert) => catalog.expertBookable(expert)).length;
     return {
       id,
-      short: meta.short,
-      title: meta.short === "专业" ? "专业医生" : meta.short === "主任" ? "主任专家" : "大咖医生",
-      desc:
-        id === "specialist"
-          ? "科室骨干，快速响应日常健康课堂"
-          : id === "director"
-            ? "院长与知名专家，适合专题讲堂"
-            : "国家级学会领军，适合高规格活动",
-      lead: `提前 ${meta.leadDays} 天申请`,
-      count: items.length
+      tag: tier.tag,
+      short: tier.short,
+      count: all.length,
+      open,
+      leadDays: tier.leadDays
     };
   })
 );
+const serviceCards = computed(() =>
+  SERVICE_IDS.map((id, index) => {
+    const service = SERVICES.find((item) => item.id === id);
+    const count = hospitalExperts.value.filter((expert) =>
+      (expert.services || []).includes(id)
+    ).length;
+    return {
+      ...service,
+      icon: ["sparkles", "shield", "file"][index],
+      count
+    };
+  })
+);
+const flowSteps = [
+  { title: "提交预约", desc: "选择服务、专家与日期，填写活动地址与需求。" },
+  { title: "院方接单", desc: "医院运营接单后，页面显示具体项目对接人。" },
+  { title: "院方方案", desc: "院方填写课题、时间、地点、大纲与项目组。" },
+  { title: "机构确认", desc: "机构查看方案，确认无误或提出修改意见。" },
+  { title: "活动执行", desc: "双方按最终方案执行，完成后归档。" }
+];
+
+function selectHospital(event) {
+  catalog.selectHospital(event.target.value);
+}
+
+function onCitySelected() {
+  catalog.setPreference({ locationStatus: "manual" });
+  showCity.value = false;
+}
 
 function browseTier(tier) {
-  router.push({ path: "/experts", query: { tier, scope: scope.value } });
+  router.push({ path: "/experts", query: { tier, scope: "nearby" } });
 }
 
 function browseService(service) {
-  router.push({ path: "/experts", query: { service, scope: scope.value } });
+  router.push({ path: "/experts", query: { service, scope: "nearby" } });
 }
 
 function startBooking() {
@@ -337,12 +376,16 @@ function startBooking() {
   router.push("/booking");
 }
 
-function locateOnce() {
-  if (catalog.preferences.locationStatus !== "idle") return;
+function locateOnce(force = false) {
+  const status = catalog.preferences.locationStatus;
+  if (!force && !["idle", "error", "denied", "unsupported"].includes(status)) {
+    return;
+  }
   if (!navigator.geolocation) {
     catalog.setPreference({ locationStatus: "unsupported" });
     return;
   }
+  catalog.setPreference({ locationStatus: "locating" });
   navigator.geolocation.getCurrentPosition(
     (position) => {
       const coords = {
@@ -360,11 +403,11 @@ function locateOnce() {
     () => {
       catalog.setPreference({ locationStatus: "denied" });
     },
-    { enableHighAccuracy: true, timeout: 7000, maximumAge: 600000 }
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
   );
 }
 
 onMounted(() => {
-  window.setTimeout(locateOnce, 300);
+  window.setTimeout(() => locateOnce(false), 350);
 });
 </script>

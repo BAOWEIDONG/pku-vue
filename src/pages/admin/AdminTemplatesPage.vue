@@ -143,12 +143,12 @@ function edit(item) {
   editorOpen.value = true;
 }
 
-function save() {
+async function save() {
   if (!draft.name.trim()) {
     ui.error("请填写模版名称。");
     return;
   }
-  const result = booking.savePlanTemplate({
+  const result = await booking.savePlanTemplate({
     ...draft,
     hospitalId: session.isSuperadmin
       ? draft.hospitalId
@@ -170,7 +170,11 @@ async function remove(item) {
     danger: true
   });
   if (!ok) return;
-  booking.removePlanTemplate(item.id);
+  const removed = await booking.removePlanTemplate(item.id);
+  if (removed && removed.ok === false) {
+    ui.error(removed.message || "删除失败，请稍后重试。");
+    return;
+  }
   ui.success("模版已删除");
 }
 </script>

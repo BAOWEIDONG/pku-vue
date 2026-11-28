@@ -1,17 +1,17 @@
 <template>
-  <div class="screen records-screen">
-    <PageHeader
-      title="我的预约"
-      eyebrow="活动项目全流程"
-      subtitle="从提交、接单、方案确认到活动完成"
-      :back="false"
-    >
-      <template #actions>
-        <RouterLink to="/booking" class="icon-button">
-          <AppIcon name="plus" :size="20" />
-        </RouterLink>
-      </template>
-    </PageHeader>
+  <div class="screen">
+    <header class="page-head page-head--row">
+      <div>
+        <span class="eyebrow"><i></i> My Activities</span>
+        <h1>预约与提需</h1>
+        <p>{{ appointments.length }} 条预约 · {{ demands.length }} 条提需</p>
+      </div>
+      <RouterLink to="/booking" class="btn btn--primary btn--sm">
+        <AppIcon name="plus" :size="14" />
+        新建
+      </RouterLink>
+    </header>
+
     <div class="records-sticky">
       <div class="segmented segmented--records">
         <button
@@ -19,125 +19,167 @@
           :class="{ 'is-active': tab === 'bookings' }"
           @click="tab = 'bookings'"
         >
-          活动预约
-          <span>{{ booking.clientAppointments.length }}</span>
+          活动预约 <span>{{ appointments.length }}</span>
         </button>
         <button
           type="button"
           :class="{ 'is-active': tab === 'demands' }"
           @click="tab = 'demands'"
         >
-          提需记录
-          <span>{{ booking.clientDemands.length }}</span>
+          专家提需 <span>{{ demands.length }}</span>
         </button>
       </div>
       <div v-if="tab === 'bookings'" class="filter-scroll filter-scroll--page">
         <button
           v-for="item in filters"
           :key="item.id"
-          type="button"
           class="chip"
           :class="{ 'is-active': status === item.id }"
+          type="button"
           @click="status = item.id"
         >
           {{ item.label }}
-          <span v-if="countFor(item.id)" class="chip__count">{{ countFor(item.id) }}</span>
         </button>
       </div>
     </div>
 
     <template v-if="tab === 'bookings'">
-      <div v-if="appointments.length" class="record-list section-gutter">
+      <div v-if="filteredAppointments.length" class="record-list">
         <AppointmentCard
-          v-for="item in appointments"
+          v-for="item in filteredAppointments"
           :key="item.id"
           :appointment="item"
         />
       </div>
-      <EmptyState
-        v-else
-        title="暂无活动预约"
-        description="从专家库或首页发起活动预约，院方项目组会在接单后联系您。"
-        icon="calendar"
-      >
-        <RouterLink to="/booking" class="btn btn--primary btn--sm">发起预约</RouterLink>
-      </EmptyState>
+      <div v-else class="empty-state">
+        <span class="empty-state__icon">
+          <AppIcon name="calendar" :size="26" />
+        </span>
+        <h3>{{ appointments.length ? "当前筛选下没有预约" : "还没有活动预约" }}</h3>
+        <p>
+          {{
+            appointments.length
+              ? "切换状态查看其他预约。"
+              : "从一场贴合企业人群的健康活动开始。"
+          }}
+        </p>
+        <RouterLink v-if="!appointments.length" to="/booking" class="btn btn--primary btn--sm">
+          发起活动预约
+        </RouterLink>
+      </div>
     </template>
+
     <template v-else>
-      <div v-if="booking.clientDemands.length" class="record-list section-gutter">
+      <div v-if="demands.length" class="record-list">
         <article
-          v-for="item in booking.clientDemands"
+          v-for="item in demands"
           :key="item.id"
-          class="record-card demand-card"
+          class="record-card"
           role="button"
           tabindex="0"
           @click="router.push(`/demands/${item.id}`)"
+          @keydown.enter="router.push(`/demands/${item.id}`)"
         >
-          <div class="record-card__head">
+          <div class="record-card__top">
             <span class="status-pill" :class="demandStatus(item).cls">
               {{ demandStatus(item).label }}
             </span>
-            <small>{{ item.code }}</small>
+            <span class="record-card__date">
+              {{ formatDateZh(String(item.createdAt).slice(0, 10)) }}
+            </span>
           </div>
-          <h3>{{ item.topic }}</h3>
-          <p class="demand-card__target">
-            <AppIcon name="hospital" :size="14" />
-            <strong>{{ item.targetHospitalName }}</strong>
-            <span>{{ item.serviceType }}</span>
-          </p>
+          <h3>{{ item.topic || "专家资源提需" }}</h3>
+          <div class="record-card__meta">
+            <span>
+              <AppIcon name="briefcase" :size="12" />
+              {{ item.serviceType }}
+            </span>
+            <span>
+              <AppIcon name="building" :size="12" />
+              {{ item.targetHospitalName || "集团企康办" }}
+            </span>
+            <span>
+              <AppIcon name="users" :size="12" />
+              {{ item.audience || "待沟通" }}
+            </span>
+          </div>
+          <div class="record-card__assignee">
+            <AppIcon name="phone" :size="12" />
+            <template v-if="item.assignedStaff">
+              {{ item.targetType === "group" ? "集团对接人" : "院方对接人" }}
+              <strong>{{ item.assignedStaff.name }}</strong>
+              ·
+              <a :href="`tel:${item.assignedStaff.phone}`" @click.stop>
+                {{ item.assignedStaff.phone }}
+              </a>
+            </template>
+            <template v-else>
+              提交后由{{ item.targetType === "group" ? "集团企康办管理员" : "医院运营" }}电话联系
+            </template>
+          </div>
           <div class="record-card__foot">
-            <span>{{ item.city }} · 预计 {{ item.estimatedPeople }} 人</span>
-            <em>{{ item.preferredDate || `${item.preferredMonth}月` }}</em>
+            <span>{{ item.code }}</span>
+            <span>
+              查看详情
+              <AppIcon name="chevronRight" :size="12" />
+            </span>
           </div>
         </article>
       </div>
-      <EmptyState
-        v-else
-        title="暂无提需记录"
-        description="没有合适的公开专家或日期时，可以发起提需由院方协调。"
-        icon="briefcase"
-      >
-        <RouterLink to="/demands/new" class="btn btn--primary btn--sm">发起提需</RouterLink>
-      </EmptyState>
+      <div v-else class="empty-state">
+        <span class="empty-state__icon">
+          <AppIcon name="sparkles" :size="26" />
+        </span>
+        <h3>还没有专家提需</h3>
+        <p>找不到合适的专家时，提交活动需求，由医院运营电话沟通匹配。</p>
+        <RouterLink to="/demands/new" class="btn btn--primary btn--sm">
+          发起提需
+        </RouterLink>
+      </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
-import {
-  APPOINTMENT_STATUS,
-  DEMAND_STATUS
-} from "@/constants";
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { APPOINTMENT_STATUS, DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
+import { formatDateZh } from "@/utils/date";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import AppointmentCard from "@/components/AppointmentCard.vue";
-import EmptyState from "@/components/EmptyState.vue";
 
 defineOptions({ name: "AppointmentsPage" });
+usePageScroll("Appointments");
 
 const router = useRouter();
+const route = useRoute();
 const booking = useBookingStore();
 const tab = ref("bookings");
-const status = ref("all");
-const filters = [
+const status = ref(
+  typeof route.query.status === "string" ? route.query.status : "all"
+);
+const appointments = computed(() => booking.clientAppointments);
+const demands = computed(() => booking.clientDemands);
+const filters = computed(() => [
   { id: "all", label: "全部" },
   ...Object.entries(APPOINTMENT_STATUS)
     .filter(([id]) => id !== "cancelled")
     .map(([id, meta]) => ({ id, label: meta.label }))
-];
-const appointments = computed(() =>
-  booking.clientAppointments.filter(
+]);
+const filteredAppointments = computed(() =>
+  appointments.value.filter(
     (item) => status.value === "all" || item.status === status.value
   )
 );
 
-function countFor(id) {
-  if (id === "all") return booking.clientAppointments.length;
-  return booking.clientAppointments.filter((item) => item.status === id).length;
-}
+watch(
+  () => route.query.status,
+  (value) => {
+    status.value = typeof value === "string" ? value : "all";
+  }
+);
 
 function demandStatus(item) {
   if (item.convertedAppointmentId && item.status === "matched") {

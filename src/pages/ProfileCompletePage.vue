@@ -39,9 +39,9 @@ const route = useRoute();
 const submitting = ref(false);
 const initial = computed(() => ({ ...session.currentUser }));
 
-function save(draft) {
+async function save(draft) {
   submitting.value = true;
-  const result = session.updateProfile(draft);
+  const result = await session.updateProfile(draft);
   submitting.value = false;
   if (!result.ok) {
     ui.error(result.message);

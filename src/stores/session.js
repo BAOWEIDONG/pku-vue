@@ -6,6 +6,10 @@ import {
 } from "@/constants";
 import { readStorage, removeStorage, writeStorage } from "@/repositories/storage";
 import { uid } from "@/utils/date";
+import { isApiMode } from "@/config/runtime";
+import { remoteAuth } from "@/repositories/remote";
+import { adminApi } from "@/services/api";
+import { camelize, listOf } from "@/services/mappers";
 
 export const useSessionStore = defineStore("session", () => {
   const users = ref(readStorage(STORAGE_KEYS.users, []));
@@ -60,6 +64,16 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function sendCode(phone) {
+    if (isApiMode()) {
+      lastError.value = "";
+      return remoteAuth.sendCode(normalizePhone(phone)).then((result) => {
+        if (!result.ok) {
+          lastError.value = result.message;
+          return false;
+        }
+        return true;
+      });
+    }
     lastError.value = "";
     const normalized = normalizePhone(phone);
     const account = institutionAccounts.value.find(
@@ -73,6 +87,18 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function loginClient(phone, code) {
+    if (isApiMode()) {
+      lastError.value = "";
+      return remoteAuth
+        .loginClient(normalizePhone(phone), code)
+        .then((result) => {
+          if (!result.ok) {
+            lastError.value = result.message;
+            return { ok: false, message: result.message };
+          }
+          return applyRemoteClient(result.data);
+        });
+    }
     lastError.value = "";
     const normalized = normalizePhone(phone);
     const account = institutionAccounts.value.find(
@@ -110,23 +136,36 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function logoutClient() {
+    if (isApiMode()) {
+      remoteAuth.logout();
+      session.value = null;
+      removeStorage(STORAGE_KEYS.session);
+      return;
+    }
     session.value = null;
     removeStorage(STORAGE_KEYS.session);
   }
 
   function updateProfile(patch) {
+    if (isApiMode()) {
+      if (!currentUser.value) {
+        return Promise.resolve({ ok: false, message: "请先登录。" });
+      }
+      const localCheck = validateProfileDraft(patch);
+      if (localCheck !== true) {
+        return Promise.resolve({ ok: false, message: localCheck });
+      }
+      return remoteAuth.updateProfile(patch).then((result) => {
+        if (!result.ok) return result;
+        mergeClientProfile({ ...patch, ...result.data.profile });
+        return { ok: true };
+      });
+    }
     if (!currentUser.value) {
       return { ok: false, message: "请先登录。" };
     }
-    const required = ["name", "orgName", "orgType", "contactPhone", "email"];
-    const missing = required.find((key) => !String(patch[key] || "").trim());
-    if (missing) return { ok: false, message: "请完善必填资料。" };
-    if (!/^1\d{10}$/.test(String(patch.contactPhone))) {
-      return { ok: false, message: "请输入正确的联系人手机号。" };
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(patch.email))) {
-      return { ok: false, message: "请输入正确的通知邮箱。" };
-    }
+    const localCheck = validateProfileDraft(patch);
+    if (localCheck !== true) return { ok: false, message: localCheck };
     users.value = users.value.map((user) =>
       user.phone === currentUser.value.phone
         ? {
@@ -153,6 +192,18 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function loginAdmin(username, password) {
+    if (isApiMode()) {
+      lastError.value = "";
+      return remoteAuth
+        .loginAdmin(String(username || "").trim(), password)
+        .then((result) => {
+          if (!result.ok) {
+            lastError.value = result.message;
+            return { ok: false, message: result.message };
+          }
+          return applyRemoteAdmin(result.data.account);
+        });
+    }
     lastError.value = "";
     const account = adminAccounts.value.find(
       (item) => item.username === String(username || "").trim()
@@ -176,6 +227,12 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function logoutAdmin() {
+    if (isApiMode()) {
+      remoteAuth.logout();
+      adminSession.value = null;
+      removeStorage(STORAGE_KEYS.adminSession);
+      return;
+    }
     adminSession.value = null;
     removeStorage(STORAGE_KEYS.adminSession);
   }
@@ -218,21 +275,24 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function saveAdminAccount(draft) {
+    if (isApiMode()) {
+      const localCheck = validateDraftBasics(draft, draft.password);
+      if (localCheck !== true) {
+        return Promise.resolve({ ok: false, message: localCheck });
+      }
+      return remoteAuth.saveAdminAccount(draft).then((result) => {
+        if (!result.ok) return result;
+        upsertAdminAccount(result.data.account);
+        return { ok: true, account: result.data.account };
+      });
+    }
     const username = String(draft.username || "").trim();
     if (!username) return { ok: false, message: "请输入登录账号。" };
-    if (!draft.name?.trim()) return { ok: false, message: "请输入姓名。" };
-    if (!/^1\d{10}$/.test(String(draft.phone || ""))) {
-      return { ok: false, message: "请输入正确的手机号。" };
-    }
-    if (draft.role === "operator" && !draft.hospitalId) {
-      return { ok: false, message: "医院运营必须绑定医院。" };
-    }
+    const draftCheck = validateDraftBasics(draft, draft.password);
+    if (draftCheck !== true) return { ok: false, message: draftCheck };
     const existing = adminAccounts.value.find(
       (account) => account.username === username
     );
-    if (!draft.password && !existing) {
-      return { ok: false, message: "新账号必须设置密码。" };
-    }
     const next = {
       ...existing,
       ...draft,
@@ -275,6 +335,23 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function saveInstitutionAccount(draft) {
+    if (isApiMode()) {
+      const phone = normalizePhone(draft.phone);
+      if (!/^1\d{10}$/.test(phone)) {
+        return Promise.resolve({
+          ok: false,
+          message: "请输入正确的机构登录手机号。"
+        });
+      }
+      if (!draft.name?.trim()) {
+        return Promise.resolve({ ok: false, message: "请输入联系人姓名。" });
+      }
+      return remoteAuth.saveInstitutionAccount(draft).then((result) => {
+        if (!result.ok) return result;
+        upsertInstitutionAccount(result.data.account);
+        return { ok: true, account: result.data.account };
+      });
+    }
     const phone = normalizePhone(draft.phone);
     if (!/^1\d{10}$/.test(phone)) {
       return { ok: false, message: "请输入正确的机构登录手机号。" };
@@ -318,6 +395,19 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function toggleInstitutionActive(phone) {
+    if (isApiMode()) {
+      const account = institutionAccounts.value.find(
+        (item) => item.phone === phone
+      );
+      if (!account) {
+        return Promise.resolve({ ok: false, message: "机构账号不存在。" });
+      }
+      return saveInstitutionAccount({
+        ...account,
+        originalPhone: phone,
+        active: account.active === false
+      });
+    }
     const account = institutionAccounts.value.find(
       (item) => item.phone === phone
     );
@@ -331,7 +421,178 @@ export const useSessionStore = defineStore("session", () => {
     return { ok: true };
   }
 
+  function validateProfileDraft(patch) {
+    const required = ["name", "orgName", "orgType", "contactPhone", "email"];
+    const missing = required.find((key) => !String(patch[key] || "").trim());
+    if (missing) return "请完善必填资料。";
+    if (!/^1\d{10}$/.test(String(patch.contactPhone))) {
+      return "请输入正确的联系人手机号。";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(patch.email))) {
+      return "请输入正确的通知邮箱。";
+    }
+    return true;
+  }
+
+  function validateDraftBasics(draft, password) {
+    if (!draft.name?.trim()) return "请输入姓名。";
+    if (!/^1\d{10}$/.test(String(draft.phone || ""))) {
+      return "请输入正确的手机号。";
+    }
+    if (draft.role === "operator" && !draft.hospitalId) {
+      return "医院运营必须绑定医院。";
+    }
+    if (!password && !draft.username) return "新账号必须设置密码。";
+    return true;
+  }
+
+  function mergeClientProfile(patch) {
+    const phone = currentUser.value?.phone;
+    if (!phone) return;
+    users.value = users.value.map((user) =>
+      user.phone === phone
+        ? {
+            ...user,
+            ...patch,
+            phone,
+            profileCompleted: true,
+            updatedAt: new Date().toISOString()
+          }
+        : user
+    );
+    institutionAccounts.value = institutionAccounts.value.map((account) =>
+      account.phone === phone
+        ? { ...account, ...patch, phone, updatedAt: new Date().toISOString() }
+        : account
+    );
+  }
+
+  function applyRemoteClient(data) {
+    const user = data?.user || {};
+    const phone = normalizePhone(user.phone || session.value?.phone);
+    if (!phone) {
+      lastError.value = "登录信息缺失，请重新登录。";
+      return { ok: false, message: lastError.value };
+    }
+    const profile = {
+      ...user,
+      phone,
+      role: "client",
+      profileCompleted: Boolean(data.profileCompleted ?? user.profileCompleted),
+      active: user.active !== false
+    };
+    users.value = [
+      profile,
+      ...users.value.filter((item) => item.phone !== phone)
+    ];
+    institutionAccounts.value = [
+      { ...profile, profileCompleted: undefined },
+      ...institutionAccounts.value.filter((item) => item.phone !== phone)
+    ];
+    session.value = { role: "client", phone, at: new Date().toISOString() };
+    writeStorage(STORAGE_KEYS.session, session.value);
+    return { ok: true, profileCompleted: profile.profileCompleted };
+  }
+
+  function applyRemoteAdmin(account) {
+    const source = account || {};
+    const username = String(source.username || "").trim();
+    if (!username) {
+      lastError.value = "院方账号信息缺失，请联系管理员。";
+      return { ok: false, message: lastError.value };
+    }
+    const profile = {
+      ...source,
+      username,
+      role: source.role === "superadmin" ? "superadmin" : "operator",
+      hospitalId:
+        source.role === "superadmin" ? "" : String(source.hospitalId || ""),
+      active: source.active !== false
+    };
+    upsertAdminAccount(profile);
+    adminSession.value = {
+      username,
+      role: profile.role,
+      hospitalId: profile.hospitalId,
+      at: new Date().toISOString()
+    };
+    writeStorage(STORAGE_KEYS.adminSession, adminSession.value);
+    if (profile.role === "superadmin") hydrateAdminData();
+    return { ok: true, account: profile };
+  }
+
+  function upsertAdminAccount(account) {
+    if (!account?.username) return;
+    const normalized = {
+      ...account,
+      username: String(account.username).trim(),
+      role: account.role === "superadmin" ? "superadmin" : "operator",
+      active: account.active !== false
+    };
+    adminAccounts.value = [
+      normalized,
+      ...adminAccounts.value.filter(
+        (item) => item.username !== normalized.username
+      )
+    ];
+    writeStorage(STORAGE_KEYS.adminAccounts, adminAccounts.value);
+  }
+
+  function upsertInstitutionAccount(account) {
+    if (!account?.phone) return;
+    const phone = normalizePhone(account.phone);
+    if (!phone) return;
+    institutionAccounts.value = [
+      { ...account, phone },
+      ...institutionAccounts.value.filter((item) => item.phone !== phone)
+    ];
+    writeStorage(
+      STORAGE_KEYS.institutionAccounts,
+      institutionAccounts.value
+    );
+  }
+
+  /** 超级管理员账号管理页需要的人员白名单与运营账号数据 */
+  async function hydrateAdminData() {
+    if (!isApiMode() || !isSuperadmin.value) return { ok: true };
+    try {
+      const [institutions, operators] = await Promise.all([
+        adminApi.institutions(),
+        adminApi.operators()
+      ]);
+      institutionAccounts.value = listOf(institutions).map((item) =>
+        camelize(item)
+      );
+      adminAccounts.value = listOf(operators).map((item) => camelize(item));
+      writeStorage(
+        STORAGE_KEYS.institutionAccounts,
+        institutionAccounts.value
+      );
+      writeStorage(STORAGE_KEYS.adminAccounts, adminAccounts.value);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: error?.message || "账号数据加载失败。" };
+    }
+  }
+
   function hydrate() {
+    if (isApiMode()) {
+      return remoteAuth.session().then(async (result) => {
+        if (!result.ok || !result.data?.role) {
+          session.value = null;
+          adminSession.value = null;
+          removeStorage(STORAGE_KEYS.session);
+          removeStorage(STORAGE_KEYS.adminSession);
+          return { ok: false, message: result.message || "" };
+        }
+        if (result.data.role === "admin") {
+          applyRemoteAdmin(result.data.admin);
+        } else {
+          applyRemoteClient({ user: result.data.user, ...result.data });
+        }
+        return { ok: true, role: result.data.role };
+      });
+    }
     if (
       session.value?.phone &&
       !institutionAccounts.value.some(
@@ -351,6 +612,14 @@ export const useSessionStore = defineStore("session", () => {
     ) {
       logoutAdmin();
     }
+  }
+
+  /** 401 时只清理本地态，不再回调登出接口，避免循环请求。 */
+  function clearLocalSession() {
+    session.value = null;
+    adminSession.value = null;
+    removeStorage(STORAGE_KEYS.session);
+    removeStorage(STORAGE_KEYS.adminSession);
   }
 
   function createAccountDraft() {
@@ -395,7 +664,9 @@ export const useSessionStore = defineStore("session", () => {
     validateAdminAccount,
     saveInstitutionAccount,
     toggleInstitutionActive,
+    hydrateAdminData,
     hydrate,
+    clearLocalSession,
     createAccountDraft
   };
 });

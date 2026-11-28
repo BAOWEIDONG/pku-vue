@@ -144,20 +144,31 @@ async function upload(event) {
   }
 }
 
-function save() {
+async function save() {
   if (!draft.title.trim()) return ui.error("请填写海报名称。");
   if (!draft.image) return ui.error("请上传海报图片。");
-  booking.savePoster({
+  const result = await booking.savePoster({
     ...draft,
     ownerType: session.isSuperadmin ? "system" : "hospital",
     hospitalId: session.isSuperadmin ? "" : session.adminHospitalId
   });
+  if (result && result.ok === false) {
+    ui.error(result.message || "海报保存失败，请稍后重试。");
+    return;
+  }
   editorOpen.value = false;
   ui.success("海报已保存");
 }
 
-function toggle(item) {
-  booking.savePoster({ ...item, active: item.active === false });
+async function toggle(item) {
+  const result = await booking.savePoster({
+    ...item,
+    active: item.active === false
+  });
+  if (result && result.ok === false) {
+    ui.error(result.message || "操作失败，请稍后重试。");
+    return;
+  }
   ui.success(item.active === false ? "海报已显示" : "海报已隐藏");
 }
 
@@ -169,7 +180,11 @@ async function remove(item) {
     danger: true
   });
   if (!ok) return;
-  booking.removePoster(item.id);
+  const removed = await booking.removePoster(item.id);
+  if (removed && removed.ok === false) {
+    ui.error(removed.message || "删除失败，请稍后重试。");
+    return;
+  }
   ui.success("海报已删除");
 }
 </script>

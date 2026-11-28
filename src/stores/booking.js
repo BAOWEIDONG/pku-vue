@@ -11,6 +11,9 @@ import { daysBetween, isoDate, startOfDay, uid } from "@/utils/date";
 import { supportsService, tierMeta } from "@/utils/coverage";
 import { useCatalogStore } from "./catalog";
 import { useSessionStore } from "./session";
+import { useUiStore } from "./ui";
+import { isApiMode } from "@/config/runtime";
+import { remoteBooking } from "@/repositories/remote";
 
 const ACTIVE_APPOINTMENT_STATUS = new Set([
   "pending",
@@ -52,6 +55,67 @@ export const useBookingStore = defineStore("booking", () => {
     writeStorage(STORAGE_KEYS.posters, posters.value);
     writeStorage(STORAGE_KEYS.operationLogs, operationLogs.value);
     writeStorage(STORAGE_KEYS.notifications, notifications.value);
+  }
+
+  function upsertAppointment(next) {
+    if (!next?.id) return null;
+    const exists = appointments.value.some((item) => item.id === next.id);
+    appointments.value = exists
+      ? appointments.value.map((item) =>
+          item.id === next.id ? { ...item, ...next } : item
+        )
+      : [next, ...appointments.value];
+    persist();
+    return next;
+  }
+
+  function upsertDemand(next) {
+    if (!next?.id) return null;
+    const exists = demands.value.some((item) => item.id === next.id);
+    demands.value = exists
+      ? demands.value.map((item) =>
+          item.id === next.id ? { ...item, ...next } : item
+        )
+      : [next, ...demands.value];
+    persist();
+    return next;
+  }
+
+  /** API 模式：以服务端返回的资源列表刷新本地缓存。 */
+  async function hydrateApi() {
+    if (!isApiMode()) return { ok: true };
+    const result = await remoteBooking.list();
+    if (!result.ok) return result;
+    const data = result.data || {};
+    if (Array.isArray(data.appointments)) appointments.value = data.appointments;
+    if (Array.isArray(data.demands)) demands.value = data.demands;
+    if (Array.isArray(data.planTemplates)) {
+      planTemplates.value = data.planTemplates;
+    }
+    if (Array.isArray(data.posters)) posters.value = data.posters;
+    if (Array.isArray(data.notifications)) {
+      notifications.value = data.notifications;
+    }
+    persist();
+    return { ok: true };
+  }
+
+  async function remoteAppointmentAction(id, action, payload) {
+    const result = await remoteBooking.appointment(id, action, payload);
+    if (!result.ok) return result;
+    const updated = result.data?.appointment;
+    if (updated?.id) upsertAppointment(updated);
+    else await hydrateApi();
+    return { ok: true, appointment: updated || appointmentById(id) };
+  }
+
+  async function remoteDemandAction(id, action, payload) {
+    const result = await remoteBooking.demand(id, action, payload);
+    if (!result.ok) return result;
+    const updated = result.data?.demand;
+    if (updated?.id) upsertDemand(updated);
+    else await hydrateApi();
+    return { ok: true, demand: updated || demandById(id) };
   }
 
   function logOperation(action, detail, meta = {}) {
@@ -180,6 +244,14 @@ export const useBookingStore = defineStore("booking", () => {
     if (catalog.remainingForDate(expert.id, draft.date) <= 0) {
       return { ok: false, message: "所选日期号源已约满，请重新选择。" };
     }
+    if (isApiMode()) {
+      return remoteBooking.createAppointment(draft).then((result) => {
+        if (!result.ok) return result;
+        const created = upsertAppointment(result.data?.appointment);
+        if (!created) return hydrateApi().then(() => ({ ok: true }));
+        return { ok: true, appointment: created };
+      });
+    }
     const hospital = catalog.hospitalById(draft.hospitalId);
     const now = new Date().toISOString();
     const appointment = {
@@ -256,6 +328,7 @@ export const useBookingStore = defineStore("booking", () => {
     if (appointment.status !== "pending") {
       return { ok: false, message: "该预约已被接单。" };
     }
+    if (isApiMode()) return remoteAppointmentAction(id, "accept", {});
     const owner = {
       username: session.currentAdmin.username,
       name: session.currentAdmin.name,
@@ -302,8 +375,15 @@ export const useBookingStore = defineStore("booking", () => {
     if (!canOperatorAccess(appointment)) {
       return { ok: false, message: "无权处理该医院预约。" };
     }
-    if (!["planning", "review", "revision"].includes(appointment.status)) {
+    if (!["planning", "review", "revision", "confirmed"].includes(appointment.status)) {
       return { ok: false, message: "当前状态不可编辑方案。" };
+    }
+    if (isApiMode()) {
+      return remoteAppointmentAction(id, "plan", {
+        ...plan,
+        attachments: plan.attachments || [],
+        draft: Boolean(options.draft)
+      });
     }
     const now = new Date().toISOString();
     const nextStatus = options.draft ? appointment.status : "review";
@@ -359,6 +439,7 @@ export const useBookingStore = defineStore("booking", () => {
     if (appointment.status !== "review") {
       return { ok: false, message: "当前方案无需确认。" };
     }
+    if (isApiMode()) return remoteAppointmentAction(id, "confirm", {});
     const now = new Date().toISOString();
     appointments.value = appointments.value.map((item) =>
       item.id === id
@@ -400,6 +481,9 @@ export const useBookingStore = defineStore("booking", () => {
     if (!String(note || "").trim()) {
       return { ok: false, message: "请填写修改内容。" };
     }
+    if (isApiMode()) {
+      return remoteAppointmentAction(id, "revision", { feedback: String(note).trim() });
+    }
     const now = new Date().toISOString();
     appointments.value = appointments.value.map((item) =>
       item.id === id
@@ -439,6 +523,7 @@ export const useBookingStore = defineStore("booking", () => {
     if (!String(addressDraft.address || "").trim()) {
       return { ok: false, message: "请填写详细活动地址。" };
     }
+    if (isApiMode()) return remoteAppointmentAction(id, "location", addressDraft);
     const now = new Date().toISOString();
     const wasConfirmed = appointment.status === "confirmed";
     appointments.value = appointments.value.map((item) =>
@@ -494,6 +579,11 @@ export const useBookingStore = defineStore("booking", () => {
     if (!String(reason || "").trim()) {
       return { ok: false, message: "请填写取消原因。" };
     }
+    if (isApiMode()) {
+      return remoteAppointmentAction(id, "cancel", {
+        reason: String(reason).trim()
+      });
+    }
     const now = new Date().toISOString();
     appointments.value = appointments.value.map((item) =>
       item.id === id
@@ -533,6 +623,7 @@ export const useBookingStore = defineStore("booking", () => {
     if (appointment.status !== "confirmed") {
       return { ok: false, message: "仅已确认预约可标记完成。" };
     }
+    if (isApiMode()) return remoteAppointmentAction(id, "complete", {});
     const now = new Date().toISOString();
     appointments.value = appointments.value.map((item) =>
       item.id === id
@@ -566,6 +657,11 @@ export const useBookingStore = defineStore("booking", () => {
     const appointment = appointmentById(id);
     if (!appointment || !canOperatorAccess(appointment)) {
       return { ok: false, message: "无权操作该预约。" };
+    }
+    if (isApiMode()) {
+      return remoteAppointmentAction(id, "internalNote", {
+        note: String(note || "")
+      });
     }
     appointments.value = appointments.value.map((item) =>
       item.id === id
@@ -602,6 +698,14 @@ export const useBookingStore = defineStore("booking", () => {
     }
     if (!String(draft.topic || "").trim()) {
       return { ok: false, message: "请填写需求主题。" };
+    }
+    if (isApiMode()) {
+      return remoteBooking.createDemand(draft).then((result) => {
+        if (!result.ok) return result;
+        const created = upsertDemand(result.data?.demand);
+        if (!created) return hydrateApi().then(() => ({ ok: true }));
+        return { ok: true, demand: created };
+      });
     }
     const now = new Date().toISOString();
     const demand = {
@@ -664,6 +768,9 @@ export const useBookingStore = defineStore("booking", () => {
     if (demand.status !== "pending") {
       return { ok: false, message: "仅待联系需求可标记已联系。" };
     }
+    if (isApiMode()) {
+      return remoteDemandAction(id, "contact", { note: String(note || "") });
+    }
     demands.value = demands.value.map((item) =>
       item.id === id
         ? {
@@ -705,6 +812,7 @@ export const useBookingStore = defineStore("booking", () => {
     if (!match.doctorId || !match.date) {
       return { ok: false, message: "请选择专家与协调日期。" };
     }
+    if (isApiMode()) return remoteDemandAction(id, "match", match);
     demands.value = demands.value.map((item) =>
       item.id === id
         ? {
@@ -749,6 +857,19 @@ export const useBookingStore = defineStore("booking", () => {
         ok: false,
         message: "该需求已生成预约，请前往我的预约查看。"
       };
+    }
+    if (isApiMode()) {
+      if (!String(draft.address || "").trim()) {
+        return { ok: false, message: "请填写详细活动地址。" };
+      }
+      return remoteBooking.convertDemand(id, draft).then(async (result) => {
+        if (!result.ok) return result;
+        const created = upsertAppointment(result.data?.appointment);
+        await hydrateApi();
+        return created
+          ? { ok: true, appointment: created }
+          : { ok: true, appointment: result.data?.appointment || null };
+      });
     }
     const expert = catalog.expertById(demand.matched.doctorId);
     const hospital = catalog.hospitalById(demand.matched.hospitalId);
@@ -834,6 +955,9 @@ export const useBookingStore = defineStore("booking", () => {
     const demand = demandById(id);
     if (!demand || !canAdminAccessDemand(demand)) {
       return { ok: false, message: "无权处理该需求。" };
+    }
+    if (isApiMode()) {
+      return remoteDemandAction(id, "close", { reason: String(note || "") });
     }
     demands.value = demands.value.map((item) =>
       item.id === id
@@ -930,6 +1054,24 @@ export const useBookingStore = defineStore("booking", () => {
         hospitalId: appointment.hospitalId
       }
     );
+    if (isApiMode()) {
+      remoteBooking
+        .markPushCopied({
+          appointmentId,
+          channel,
+          recipient:
+            channel === "email" ? message.to : appointment.contactPhone,
+          contentSnapshot: channel === "email" ? message.body : message,
+          planUpdatedAt: appointment.plan?.updatedAt || ""
+        })
+        .then((result) => {
+          if (!result.ok) {
+            useUiStore().error(
+              `推送记录同步失败：${result.message}（本地已标记）`
+            );
+          }
+        });
+    }
     return { ok: true };
   }
 
@@ -956,12 +1098,14 @@ export const useBookingStore = defineStore("booking", () => {
       updatedAt: new Date().toISOString(),
       createdAt: existing?.createdAt || new Date().toISOString()
     };
-    if (existing) {
-      planTemplates.value = planTemplates.value.map((item) =>
-        item.id === existing.id ? next : item
-      );
-    } else {
-      planTemplates.value = [next, ...planTemplates.value];
+    applyPlanTemplate(next);
+    if (isApiMode()) {
+      return remoteBooking.saveTemplate(draft).then((result) => {
+        if (!result.ok) return result;
+        const saved = { ...next, ...(result.data.template || {}) };
+        applyPlanTemplate(saved);
+        return { ok: true, template: saved };
+      });
     }
     persist();
     logOperation("保存方案模版", next.name, {
@@ -971,9 +1115,31 @@ export const useBookingStore = defineStore("booking", () => {
     return { ok: true, template: next };
   }
 
+  function applyPlanTemplate(next) {
+    const existing = planTemplates.value.find((item) => item.id === next.id);
+    if (existing) {
+      planTemplates.value = planTemplates.value.map((item) =>
+        item.id === existing.id ? next : item
+      );
+    } else {
+      planTemplates.value = [next, ...planTemplates.value];
+    }
+  }
+
   function removePlanTemplate(id) {
+    const target = planTemplates.value.find((item) => item.id === id);
     planTemplates.value = planTemplates.value.filter((item) => item.id !== id);
+    if (isApiMode()) {
+      return remoteBooking
+        .removeTemplate(id)
+        .then((result) => (result.ok ? { ok: true } : result));
+    }
     persist();
+    logOperation("删除方案模版", target?.name || id, {
+      entityType: "template",
+      entityId: id
+    });
+    return { ok: true };
   }
 
   function savePoster(draft) {
@@ -985,12 +1151,14 @@ export const useBookingStore = defineStore("booking", () => {
       active: draft.active !== false,
       updatedAt: new Date().toISOString()
     };
-    if (existing) {
-      posters.value = posters.value.map((item) =>
-        item.id === existing.id ? next : item
-      );
-    } else {
-      posters.value = [next, ...posters.value];
+    applyPoster(next);
+    if (isApiMode()) {
+      return remoteBooking.savePoster(draft).then((result) => {
+        if (!result.ok) return result;
+        const saved = { ...next, ...(result.data.poster || {}) };
+        applyPoster(saved);
+        return { ok: true, poster: saved };
+      });
     }
     persist();
     logOperation("保存展业海报", next.title, {
@@ -1001,9 +1169,31 @@ export const useBookingStore = defineStore("booking", () => {
     return { ok: true, poster: next };
   }
 
+  function applyPoster(next) {
+    const existing = posters.value.find((item) => item.id === next.id);
+    if (existing) {
+      posters.value = posters.value.map((item) =>
+        item.id === existing.id ? next : item
+      );
+    } else {
+      posters.value = [next, ...posters.value];
+    }
+  }
+
   function removePoster(id) {
+    const target = posters.value.find((item) => item.id === id);
     posters.value = posters.value.filter((item) => item.id !== id);
+    if (isApiMode()) {
+      return remoteBooking
+        .removePoster(id)
+        .then((result) => (result.ok ? { ok: true } : result));
+    }
     persist();
+    logOperation("删除展业海报", target?.title || id, {
+      entityType: "poster",
+      entityId: id
+    });
+    return { ok: true };
   }
 
   function availableTemplates(hospitalId) {
@@ -1091,6 +1281,7 @@ export const useBookingStore = defineStore("booking", () => {
     validateAttachment,
     unreadForClient,
     markNotificationsRead,
+    hydrateApi,
     logOperation,
     persist
   };

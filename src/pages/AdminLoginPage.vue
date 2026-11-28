@@ -71,6 +71,9 @@
 import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "@/stores/session";
+import { useCatalogStore } from "@/stores/catalog";
+import { useBookingStore } from "@/stores/booking";
+import { isApiMode } from "@/config/runtime";
 import { logoUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -88,18 +91,22 @@ function fill(user, pass) {
   error.value = "";
 }
 
-function submit() {
+async function submit() {
   error.value = "";
   if (!username.value || !password.value) {
     error.value = "请输入账号和密码。";
     return;
   }
   loading.value = true;
-  const result = session.loginAdmin(username.value, password.value);
+  const result = await session.loginAdmin(username.value, password.value);
   loading.value = false;
   if (!result.ok) {
     error.value = result.message;
     return;
+  }
+  if (isApiMode()) {
+    await useBookingStore().hydrateApi();
+    await useCatalogStore().hydrateApi();
   }
   router.replace(String(route.query.redirect || "/admin"));
 }

@@ -29,9 +29,13 @@
 import { useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import EmptyState from "@/components/EmptyState.vue";
+
+defineOptions({ name: "DemandsPage" });
+usePageScroll("Demands");
 
 const router = useRouter();
 const booking = useBookingStore();

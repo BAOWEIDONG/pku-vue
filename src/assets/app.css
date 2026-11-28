@@ -28,6 +28,11 @@ body {
   min-height: calc(100dvh - var(--topbar-h));
 }
 
+.app-content.is-fullscreen-route {
+  min-height: 100dvh;
+  padding-bottom: 0;
+}
+
 .app-content.has-tabbar {
   padding-bottom: calc(82px + var(--safe-bottom));
 }

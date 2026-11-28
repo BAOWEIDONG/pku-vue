@@ -344,7 +344,7 @@ function applyBatch() {
   ui.success("已加入批量草稿，请统一保存");
 }
 
-function saveAll() {
+async function saveAll() {
   if (!pendingCount.value) return;
   for (const [id, map] of Object.entries(drafts)) {
     for (const [date, capacity] of Object.entries(map)) {
@@ -357,7 +357,11 @@ function saveAll() {
       }
     }
   }
-  catalog.saveSlotDrafts(JSON.parse(JSON.stringify(drafts)));
+  const result = await catalog.saveSlotDrafts(JSON.parse(JSON.stringify(drafts)));
+  if (result && result.ok === false) {
+    ui.error(result.message || "号源保存失败，请稍后重试。");
+    return;
+  }
   Object.keys(drafts).forEach((key) => delete drafts[key]);
   const affected = Object.keys(catalog.slots).length;
   ui.success(`号源已统一保存并更新日历（${affected} 位专家配置已同步）`);

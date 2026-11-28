@@ -235,7 +235,7 @@ function validate() {
   return "";
 }
 
-function save() {
+async function save() {
   const message = validate();
   if (message) {
     ui.error(message);
@@ -249,7 +249,7 @@ function save() {
       : form.gender === "male"
         ? "assets/avatars/doctor-male.svg"
         : "assets/avatars/doctor-neutral.svg";
-  const saved = catalog.saveExpert({
+  const saved = await catalog.saveExpert({
     ...form,
     hospital: hospital?.name || "",
     region: hospital?.province || "",
@@ -264,6 +264,10 @@ function save() {
         : `${form.coverageCities.length} 个属地`
   });
   saving.value = false;
+  if (!saved) {
+    ui.error("专家保存失败，请稍后重试。");
+    return;
+  }
   ui.success(isNew.value ? "专家已新增" : "专家资料已更新");
   router.replace(`/admin/experts/${saved.id}/edit`);
 }

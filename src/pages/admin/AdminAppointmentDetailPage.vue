@@ -226,7 +226,7 @@
         标记活动完成
       </button>
       <button
-        v-if="['planning', 'revision', 'review'].includes(appointment.status)"
+        v-if="['planning', 'revision', 'review', 'confirmed'].includes(appointment.status)"
         type="button"
         class="btn btn--ghost"
         @click="savePlan(true)"
@@ -234,12 +234,16 @@
         保存草稿
       </button>
       <button
-        v-if="['planning', 'revision', 'review'].includes(appointment.status)"
+        v-if="['planning', 'revision', 'review', 'confirmed'].includes(appointment.status)"
         type="button"
         class="btn btn--primary"
         @click="savePlan(false)"
       >
-        {{ appointment.status === "review" ? "更新并重新发起确认" : "发送机构确认" }}
+        {{
+          ["review", "confirmed"].includes(appointment.status)
+            ? "更新并重新发起确认"
+            : "发送机构确认"
+        }}
         <AppIcon name="send" :size="16" />
       </button>
     </div>
@@ -324,8 +328,8 @@ watch(
   { immediate: true }
 );
 
-function accept() {
-  const result = booking.acceptAppointment(appointment.value.id);
+async function accept() {
+  const result = await booking.acceptAppointment(appointment.value.id);
   if (!result.ok) ui.error(result.message);
   else ui.success("接单成功，您已成为项目负责人");
 }
@@ -355,7 +359,7 @@ function validatePlan() {
   return "";
 }
 
-function savePlan(draft) {
+async function savePlan(draft) {
   if (!draft) {
     const message = validatePlan();
     if (message) {
@@ -363,7 +367,7 @@ function savePlan(draft) {
       return;
     }
   }
-  const result = booking.savePlan(
+  const result = await booking.savePlan(
     appointment.value.id,
     { ...planDraft, time: "全天" },
     { draft }
@@ -423,8 +427,8 @@ function startNoteEdit() {
   }
 }
 
-function saveInternalNote() {
-  const result = booking.saveInternalNote(
+async function saveInternalNote() {
+  const result = await booking.saveInternalNote(
     appointment.value.id,
     internalDraft.value
   );
@@ -471,7 +475,7 @@ async function complete() {
     confirmText: "确认完成"
   });
   if (!ok) return;
-  const result = booking.completeAppointment(appointment.value.id);
+  const result = await booking.completeAppointment(appointment.value.id);
   if (!result.ok) ui.error(result.message);
   else ui.success("项目已标记完成");
 }
