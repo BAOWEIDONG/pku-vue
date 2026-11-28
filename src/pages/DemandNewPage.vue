@@ -167,7 +167,9 @@ import { SERVICES } from "@/constants";
 import { getChinaCities } from "@/data/bootstrap";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
+import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { cityName, provinceName } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
@@ -175,6 +177,7 @@ const router = useRouter();
 const route = useRoute();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
+const session = useSessionStore();
 const ui = useUiStore();
 const submitting = ref(false);
 const cityData = getChinaCities();
@@ -184,13 +187,32 @@ const queryHospital = catalog.hospitalById(queryHospitalId);
 const queryService = String(route.query.service || "");
 const queryProvince = String(route.query.province || "");
 const queryCity = String(route.query.city || "");
-const initialProvince = normalizeProvince(
-  queryProvince || queryHospital?.province || catalog.currentProvince
+const preferredProvince = catalog.preferences.regionChosen
+  ? catalog.currentProvince
+  : "";
+const preferredCity = catalog.preferences.regionChosen
+  ? catalog.currentCity
+  : "";
+const initialProvince = provinceName(
+  queryProvince ||
+    preferredProvince ||
+    queryHospital?.province ||
+    session.currentUser?.province ||
+    catalog.currentHospital?.province ||
+    catalog.currentProvince
 );
-const initialCity = normalizeCity(
-  initialProvince,
-  queryCity || queryHospital?.city || catalog.currentCity
+const resolvedCity = cityName(
+  queryCity ||
+    preferredCity ||
+    queryHospital?.city ||
+    session.currentUser?.city ||
+    catalog.currentHospital?.city ||
+    catalog.currentCity,
+  initialProvince
 );
+const initialCity = cityData[initialProvince]?.includes(resolvedCity)
+  ? resolvedCity
+  : cityData[initialProvince]?.[0] || "";
 const form = reactive({
   targetType: "group",
   targetHospitalId:
@@ -208,37 +230,6 @@ const form = reactive({
   note: ""
 });
 const cities = computed(() => cityData[form.province] || []);
-
-function normalizeProvince(value) {
-  const text = String(value || "").trim();
-  if (provinces.includes(text)) return text;
-  const withSuffix = /市$/.test(text) ? text : `${text}市`;
-  if (provinces.includes(withSuffix)) return withSuffix;
-  return (
-    provinces.find(
-      (item) =>
-        item.startsWith(text.replace(/[省市]$/, "")) ||
-        text.replace(/[省市]$/, "").startsWith(item.replace(/[省市]$/, ""))
-    ) ||
-    provinces[0] ||
-    ""
-  );
-}
-
-function normalizeCity(province, value) {
-  const options = cityData[province] || [];
-  const text = String(value || "").trim();
-  if (options.includes(text)) return text;
-  return (
-    options.find(
-      (item) =>
-        item.startsWith(text.replace(/市$/, "")) ||
-        text.replace(/市$/, "").startsWith(item.replace(/市$/, ""))
-    ) ||
-    options[0] ||
-    ""
-  );
-}
 
 function onProvinceChange() {
   form.city = cities.value[0] || "";

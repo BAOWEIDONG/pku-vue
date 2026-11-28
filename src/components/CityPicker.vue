@@ -155,7 +155,7 @@ function locate() {
       if (nearest) {
         province.value = nearest.province;
         city.value = nearest.city;
-        catalog.selectHospital(nearest.id);
+        catalog.selectHospital(nearest.id, "located");
         ui.success(`已定位并切换到 ${nearest.name}`);
         emit("located", nearest);
       }

@@ -59,17 +59,20 @@ const DEPT_ALIASES = {
 };
 
 export function normalizeHospitals() {
-  return hospitalsRaw.map((hospital) => ({
-    ...hospital,
-    name: hospital.name,
-    fullName: hospital.name,
-    short: hospital.short,
-    province: provinceName(hospital.province),
-    city: cityName(hospital.city),
-    region: provinceName(hospital.region),
-    contactPhone: hospital.phone,
-    active: true
-  }));
+  return hospitalsRaw.map((hospital) => {
+    const province = provinceName(hospital.province);
+    return {
+      ...hospital,
+      name: hospital.name,
+      fullName: hospital.name,
+      short: hospital.short,
+      province,
+      city: cityName(hospital.city, province),
+      region: provinceName(hospital.region),
+      contactPhone: hospital.phone,
+      active: true
+    };
+  });
 }
 
 export function normalizeExperts() {

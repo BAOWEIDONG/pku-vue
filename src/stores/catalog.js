@@ -5,6 +5,8 @@ import { readStorage, writeStorage } from "@/repositories/storage";
 import {
   coverageMatches,
   expertCoversCity,
+  provinceName,
+  cityName,
   supportsService,
   tierMeta,
   unique,
@@ -16,24 +18,57 @@ import { isApiMode } from "@/config/runtime";
 import { remoteCatalog } from "@/repositories/remote";
 import { cityCenterCoordinates } from "@/services/geocode";
 
+function normalizeHospitalList(list) {
+  return (Array.isArray(list) ? list : []).map((hospital) => {
+    const province = provinceName(hospital.province);
+    return {
+      ...hospital,
+      province,
+      city: cityName(hospital.city, province)
+    };
+  });
+}
+
+function normalizePreferenceRegion(preference) {
+  const next = { ...preference };
+  const province = provinceName(
+    next.province || next.city || "北京市"
+  );
+  next.province = province;
+  next.city = cityName(next.city || next.province || province, province);
+  next.regionChosen =
+    next.regionChosen === true ||
+    next.locationStatus === "manual" ||
+    next.locationStatus === "located" ||
+    (Boolean(next.hospitalId) && next.hospitalId !== "pkuih") ||
+    (next.province && next.province !== "北京市") ||
+    (next.city && next.city !== "北京市");
+  return next;
+}
+
 export const useCatalogStore = defineStore("catalog", () => {
   const experts = ref(readStorage(STORAGE_KEYS.experts, []));
-  const hospitals = ref(readStorage(STORAGE_KEYS.hospitals, []));
+  const hospitals = ref(
+    normalizeHospitalList(readStorage(STORAGE_KEYS.hospitals, []))
+  );
   const seasonal = ref(readStorage(STORAGE_KEYS.seasonal, []));
   const themes = ref(readStorage(STORAGE_KEYS.themes, []));
   const slots = ref(readStorage(STORAGE_KEYS.slots, {}));
   /** 仅 API 模式：服务端返回的每日剩余可约，避免本地推算失真 */
   const slotRemaining = ref({});
   const preferences = ref(
-    readStorage(STORAGE_KEYS.preferences, {
-      city: "北京市",
-      province: "北京市",
-      hospitalId: "pkuih",
-      adminHospitalId: "",
-      coords: null,
-      locationStatus: "idle",
-      lastPortal: "client"
-    })
+    normalizePreferenceRegion(
+      readStorage(STORAGE_KEYS.preferences, {
+        city: "北京市",
+        province: "北京市",
+        hospitalId: "pkuih",
+        adminHospitalId: "",
+        coords: null,
+        locationStatus: "idle",
+        regionChosen: false,
+        lastPortal: "client"
+      })
+    )
   );
 
   const publishedExperts = computed(() =>
@@ -61,11 +96,17 @@ export const useCatalogStore = defineStore("catalog", () => {
         return a.distanceKm - b.distanceKm;
       })
   );
-  const currentCity = computed(
-    () => preferences.value.city || "北京市"
+  const currentCity = computed(() =>
+    cityName(
+      preferences.value.city || "北京市",
+      preferences.value.province || "北京市"
+    )
   );
   const currentProvince = computed(
-    () => preferences.value.province || currentCity.value
+    () =>
+      provinceName(
+        preferences.value.province || preferences.value.city || "北京市"
+      )
   );
   const currentHospital = computed(
     () =>
@@ -109,7 +150,9 @@ export const useCatalogStore = defineStore("catalog", () => {
     const result = await remoteCatalog.bootstrap();
     if (!result.ok) return result;
     const data = result.data || {};
-    if (data.hospitals?.length) hospitals.value = data.hospitals;
+    if (data.hospitals?.length) {
+      hospitals.value = normalizeHospitalList(data.hospitals);
+    }
     if (data.experts?.length) experts.value = data.experts;
     if (data.themes?.length) themes.value = data.themes;
     if (data.seasonal?.length) seasonal.value = data.seasonal;
@@ -124,22 +167,34 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function selectCity(province, city) {
-    const cityHospitals = hospitalsForCity(city);
-    const center = cityCenterCoordinates(city, province);
+    const canonicalProvince = provinceName(province);
+    const canonicalCity = cityName(city, canonicalProvince);
+    const cityHospitals = hospitalsForCity(canonicalCity);
+    const center = cityCenterCoordinates(canonicalCity, canonicalProvince);
     setPreference({
-      province,
-      city,
+      province: canonicalProvince,
+      city: canonicalCity,
       hospitalId: cityHospitals[0]?.id || "",
-      coords: center || null
+      coords: center || null,
+      locationStatus: "manual",
+      regionChosen: true
     });
   }
 
-  function selectHospital(id) {
+  function selectHospital(id, source = "manual") {
     const hospital = hospitals.value.find((item) => item.id === id);
+    const province = provinceName(
+      hospital?.province || preferences.value.province || "北京市"
+    );
     setPreference({
       hospitalId: id,
-      city: hospital?.city || preferences.value.city,
-      province: hospital?.province || preferences.value.province
+      city: cityName(
+        hospital?.city || preferences.value.city || province,
+        province
+      ),
+      province,
+      locationStatus: source === "located" ? "located" : "manual",
+      regionChosen: true
     });
   }
 
@@ -594,13 +649,19 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function applyHospital(next) {
-    const existing = hospitals.value.find((item) => item.id === next.id);
+    const province = provinceName(next.province);
+    const normalized = {
+      ...next,
+      province,
+      city: cityName(next.city, province)
+    };
+    const existing = hospitals.value.find((item) => item.id === normalized.id);
     if (existing) {
       hospitals.value = hospitals.value.map((item) =>
-        item.id === existing.id ? next : item
+        item.id === existing.id ? normalized : item
       );
     } else {
-      hospitals.value = [...hospitals.value, next];
+      hospitals.value = [...hospitals.value, normalized];
     }
   }
 

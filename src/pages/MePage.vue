@@ -57,16 +57,22 @@
 
     <div class="me-stats">
       <button type="button" @click="router.push('/appointments')">
-        <strong>{{ appointments.length }}</strong>
-        <span>活动预约</span>
+        <strong>{{ appointmentStats.total }}</strong>
+        <span>全部预约</span>
+        <small>含历史记录</small>
       </button>
-      <button type="button" @click="router.push('/demands')">
-        <strong>{{ demands.length }}</strong>
-        <span>专家提需</span>
+      <button
+        type="button"
+        @click="router.push('/appointments?status=processing')"
+      >
+        <strong>{{ appointmentStats.processing }}</strong>
+        <span>待处理</span>
+        <small>待接单 / 待确认</small>
       </button>
       <button type="button" @click="router.push('/appointments?status=confirmed')">
-        <strong>{{ confirmedCount }}</strong>
+        <strong>{{ appointmentStats.confirmed }}</strong>
         <span>已确认</span>
+        <small>等待活动执行</small>
       </button>
     </div>
 
@@ -139,10 +145,23 @@ const ui = useUiStore();
 const user = computed(() => session.currentUser || {});
 const initial = computed(() => String(user.value.name || "企").slice(0, 1));
 const appointments = computed(() => booking.clientAppointments);
-const demands = computed(() => booking.clientDemands);
-const confirmedCount = computed(
-  () => appointments.value.filter((item) => item.status === "confirmed").length
-);
+const appointmentStats = computed(() => {
+  const processingStatuses = new Set([
+    "pending",
+    "planning",
+    "review",
+    "revision"
+  ]);
+  return {
+    total: appointments.value.length,
+    processing: appointments.value.filter((item) =>
+      processingStatuses.has(item.status)
+    ).length,
+    confirmed: appointments.value.filter(
+      (item) => item.status === "confirmed"
+    ).length
+  };
+});
 const profileIssues = computed(() => {
   const missing = [];
   if (!user.value.name) missing.push("姓名");

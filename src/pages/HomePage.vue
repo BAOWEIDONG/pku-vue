@@ -395,7 +395,7 @@ function locateOnce(force = false) {
       catalog.setPreference({ coords, locationStatus: "located" });
       const nearest = catalog.activeHospitals[0];
       if (nearest) {
-        catalog.selectHospital(nearest.id);
+        catalog.selectHospital(nearest.id, "located");
         ui.success(`已为您推荐附近医院：${nearest.name}`);
       }
     },

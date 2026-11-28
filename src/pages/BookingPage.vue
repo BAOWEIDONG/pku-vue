@@ -753,7 +753,12 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
-import { expertCoversCity, tierMeta } from "@/utils/coverage";
+import {
+  cityName,
+  expertCoversCity,
+  provinceName,
+  tierMeta
+} from "@/utils/coverage";
 import { currentMonth, formatDateZh } from "@/utils/date";
 import { expertAvatarUrl, expertThumbUrl, formatMonthDay } from "@/utils/expert";
 import { assetUrl } from "@/utils/assets";
@@ -801,21 +806,57 @@ const selectedTopicId = ref(String(route.query.topicId || ""));
 const selectedTopicMonth = ref(0);
 const date = ref("");
 const lockedMonth = Number(route.query.month) || 0;
-const initialProvince =
-  String(route.query.province || "") ||
-  catalog.currentProvince ||
-  catalog.currentHospital?.province ||
-  "北京市";
-const initialCity =
-  String(route.query.city || "") ||
-  catalog.currentCity ||
-  catalog.currentHospital?.city ||
-  "北京市";
+
+function regionPair(provinceValue, cityValue) {
+  const province = provinceName(provinceValue);
+  const citiesOfProvince = cityData[province];
+  if (!citiesOfProvince?.length) return null;
+  const city = cityName(cityValue, province);
+  return {
+    province,
+    city: citiesOfProvince.includes(city) ? city : citiesOfProvince[0]
+  };
+}
+
+/**
+ * 与旧版 currentClientRegion 保持一致：
+ * 路由带入 > 用户手动城市/定位 > 企业资料 > 当前履约医院 > 默认城市。
+ */
+function resolveClientRegion() {
+  const fromRoute = regionPair(route.query.province, route.query.city);
+  if (fromRoute) return fromRoute;
+  if (catalog.preferences.regionChosen) {
+    const preferred = regionPair(
+      catalog.currentProvince,
+      catalog.currentCity
+    );
+    if (preferred) return preferred;
+  }
+  const fromProfile = regionPair(
+    session.currentUser?.province,
+    session.currentUser?.city
+  );
+  if (fromProfile) return fromProfile;
+  const fromHospital = regionPair(
+    catalog.currentHospital?.province,
+    catalog.currentHospital?.city
+  );
+  if (fromHospital) return fromHospital;
+  return (
+    regionPair(catalog.currentProvince, catalog.currentCity) || {
+      province: "北京市",
+      city: "北京市"
+    }
+  );
+}
+
+const initialRegion = resolveClientRegion();
+const locationTouched = ref(
+  Boolean(route.query.province || route.query.city)
+);
 const form = reactive({
-  province: cityData[initialProvince] ? initialProvince : "北京市",
-  city: cityData[initialProvince]?.includes(initialCity)
-    ? initialCity
-    : cityData[initialProvince]?.[0] || "北京市",
+  province: initialRegion.province,
+  city: initialRegion.city,
   address: "",
   venueName: "",
   activityTheme: "",
@@ -823,6 +864,29 @@ const form = reactive({
   estimatedPeople: "",
   clientNote: ""
 });
+
+watch(
+  () => [
+    catalog.preferences.regionChosen,
+    catalog.preferences.province,
+    catalog.preferences.city,
+    catalog.preferences.locationStatus,
+    catalog.currentHospital?.id
+  ],
+  () => {
+    if (locationTouched.value) return;
+    const region = resolveClientRegion();
+    if (
+      region.province === form.province &&
+      region.city === form.city
+    ) {
+      return;
+    }
+    form.province = region.province;
+    form.city = region.city;
+    applyRegionChange();
+  }
+);
 
 const cities = computed(() => cityData[form.province] || []);
 const selectedExpert = computed(() => catalog.expertById(selectedExpertId.value));
@@ -1194,11 +1258,17 @@ function themeHeadline(value) {
 }
 
 function onProvinceChange() {
+  locationTouched.value = true;
   form.city = cities.value[0] || "";
-  onCityChange();
+  applyRegionChange();
 }
 
 function onCityChange() {
+  locationTouched.value = true;
+  applyRegionChange();
+}
+
+function applyRegionChange() {
   validationIssues.value = [];
   if (selectedTopic.value && !topicAvailable(selectedTopic.value)) {
     selectedTopicId.value = "";

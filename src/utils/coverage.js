@@ -1,4 +1,5 @@
 import { TIERS } from "@/constants";
+import chinaCitiesRaw from "@/data/china-cities.json";
 
 function normalize(value) {
   return String(value || "")
@@ -8,19 +9,60 @@ function normalize(value) {
     .trim();
 }
 
+function regionKey(value) {
+  return String(value || "")
+    .replace(/\s+/g, "")
+    .replace(
+      /(壮族自治区|回族自治区|维吾尔自治区|特别行政区|自治区|省|市|地区|盟)$/g,
+      ""
+    )
+    .trim();
+}
+
+const provinceOptions = Object.keys(chinaCitiesRaw);
+const provinceIndex = provinceOptions.map((name) => ({
+  name,
+  key: regionKey(name)
+}));
+
+const cityIndex = new Map(
+  Object.entries(chinaCitiesRaw).flatMap(([province, cities]) =>
+    (cities || []).map((city) => [
+      `${province}::${regionKey(city)}`,
+      city
+    ])
+  )
+);
+
+const cityNameIndex = new Map();
+Object.values(chinaCitiesRaw).forEach((cities) => {
+  (cities || []).forEach((city) => {
+    const key = regionKey(city);
+    if (!cityNameIndex.has(key)) cityNameIndex.set(key, city);
+  });
+});
+
 export function provinceName(value) {
   const text = String(value || "").trim();
   if (!text) return "";
-  if (/^(北京|天津|上海|重庆)$/.test(text)) return `${text}市`;
-  if (/(省|市|自治区|特别行政区)$/.test(text)) return text;
-  return text;
+  if (chinaCitiesRaw[text]) return text;
+  const key = regionKey(text);
+  const matched = provinceIndex.find((item) => item.key === key);
+  return matched?.name || text;
 }
 
-export function cityName(value) {
+export function cityName(value, province) {
   const text = String(value || "").trim();
   if (!text) return "";
-  if (/^(北京|天津|上海|重庆)$/.test(text)) return `${text}市`;
-  return text;
+  const provinceKey = province ? provinceName(province) : "";
+  const provinceCities = provinceKey ? chinaCitiesRaw[provinceKey] : null;
+  if (provinceCities?.includes(text)) return text;
+  if (provinceCities) {
+    const matched = cityIndex.get(`${provinceKey}::${regionKey(text)}`);
+    if (matched) return matched;
+  }
+  const fallback = cityNameIndex.get(regionKey(text));
+  return fallback || text;
 }
 
 export function coverageMatches(label, province, city) {

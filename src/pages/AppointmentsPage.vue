@@ -190,6 +190,7 @@ const appointments = computed(() => booking.clientAppointments);
 const demands = computed(() => booking.clientDemands);
 const filters = [
   { id: "all", label: "全部" },
+  { id: "processing", label: "待处理" },
   { id: "pending", label: "待接单" },
   { id: "planning", label: "方案制作" },
   { id: "review", label: "待确认" },
@@ -197,9 +198,19 @@ const filters = [
   { id: "confirmed", label: "已确认" },
   { id: "completed", label: "已完成" }
 ];
+const processingStatuses = new Set([
+  "pending",
+  "planning",
+  "review",
+  "revision"
+]);
 const filteredAppointments = computed(() =>
   appointments.value.filter(
-    (item) => status.value === "all" || item.status === status.value
+    (item) =>
+      status.value === "all" ||
+      (status.value === "processing"
+        ? processingStatuses.has(item.status)
+        : item.status === status.value)
   )
 );
 

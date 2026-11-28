@@ -5694,11 +5694,12 @@ textarea {
 
 .me-stats button {
   display: flex;
-  min-height: 69px;
+  min-height: 84px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
+  padding: 10px 7px 9px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: #fff;
@@ -5714,8 +5715,18 @@ textarea {
 }
 
 .me-stats span {
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 680;
+  line-height: 1.2;
+}
+
+.me-stats small {
+  max-width: 100%;
   color: var(--ink-3);
   font-size: 8.5px;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .me-menu {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  cityName,
   coverageMatches,
   expertCoversCity,
   normalizeCoverageCities,
+  provinceName,
   supportsService
 } from "@/utils/coverage";
 
@@ -29,6 +31,14 @@ describe("coverage matching", () => {
     const expert = { coverageCities: ["北京/京外", "天津"] };
     expect(expertCoversCity(expert, "河北省", "石家庄市")).toBe(true);
     expect(expertCoversCity(expert, "上海市", "上海市")).toBe(true);
+  });
+
+  it("normalizes short hospital region names for city pickers", () => {
+    expect(provinceName("广东")).toBe("广东省");
+    expect(cityName("深圳", "广东")).toBe("深圳市");
+    expect(provinceName("北京")).toBe("北京市");
+    expect(cityName("北京", "北京")).toBe("北京市");
+    expect(provinceName("内蒙古")).toBe("内蒙古自治区");
   });
 
   it("normalizes legacy comma-separated coverage", () => {

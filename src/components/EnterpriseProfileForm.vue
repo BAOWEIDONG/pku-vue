@@ -77,6 +77,7 @@
 import { reactive, ref, watch } from "vue";
 import { INSTITUTION_TYPES } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
+import { cityName, provinceName } from "@/utils/coverage";
 import AppIcon from "./AppIcon.vue";
 import OrgPicker from "./OrgPicker.vue";
 import { useOrganizationStore } from "@/stores/organizations";
@@ -90,6 +91,21 @@ defineEmits(["submit"]);
 const catalog = useCatalogStore();
 const organizations = useOrganizationStore();
 const agree = ref(false);
+
+function resolveDraftRegion() {
+  if (catalog.preferences.regionChosen || !props.initial?.province) {
+    return {
+      province: catalog.currentProvince,
+      city: catalog.currentCity
+    };
+  }
+  const province = provinceName(props.initial.province);
+  return {
+    province,
+    city: cityName(props.initial.city, province) || catalog.currentCity
+  };
+}
+
 const draft = reactive({
   name: "",
   orgName: "",
@@ -99,16 +115,25 @@ const draft = reactive({
   email: "",
   province: catalog.currentProvince,
   city: catalog.currentCity,
-  ...props.initial
+  ...props.initial,
+  ...resolveDraftRegion()
 });
 
 watch(
-  () => [catalog.currentProvince, catalog.currentCity, props.initial],
+  () => [
+    catalog.currentProvince,
+    catalog.currentCity,
+    catalog.preferences.regionChosen,
+    props.initial
+  ],
   () => {
-    draft.province = catalog.currentProvince;
-    draft.city = catalog.currentCity;
+    const region = resolveDraftRegion();
+    draft.province = region.province;
+    draft.city = region.city;
     Object.entries(props.initial || {}).forEach(([key, value]) => {
-      if (value != null) draft[key] = value;
+      if (value != null && key !== "province" && key !== "city") {
+        draft[key] = value;
+      }
     });
   },
   { deep: true }
