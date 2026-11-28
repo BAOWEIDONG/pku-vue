@@ -8,7 +8,7 @@
       :disabled="disabled"
       @click="toggle"
     >
-      <img v-if="selected" :src="expertThumbUrl(selected)" alt="" />
+      <img v-if="selected" :src="expertThumbUrl(selected)" alt="" decoding="async" />
       <AppIcon v-else name="user" :size="15" />
       <span>
         <strong>{{ selected ? selected.name : placeholder }}</strong>

@@ -5,7 +5,7 @@
         <AppIcon name="building" :size="13" />
         医院范围
       </label>
-      <select :value="catalog.adminScopeHospitalId" @change="pickHospital">
+      <select :value="scopeHospitalId" @change="pickHospital">
         <option value="">全部医院</option>
         <option
           v-for="hospital in catalog.activeHospitals"
@@ -104,26 +104,37 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
+import { useSessionState } from "@/composables/useSessionState";
 import AdminAppointmentCard from "@/components/AdminAppointmentCard.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import EmptyState from "@/components/EmptyState.vue";
 
 defineOptions({ name: "AdminAppointments" });
+usePageScroll("AdminAppointments");
 
 const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
+const { scopeHospitalId, setScope } = useAdminScope("AdminAppointments");
 
-const onlyMine = ref(route.query.mine === "1");
-const status = ref(String(route.query.status || "all"));
-const keyword = ref("");
+const onlyMine = useSessionState(
+  "admin.appointments.onlyMine",
+  route.query.mine === "1"
+);
+const status = useSessionState(
+  "admin.appointments.status",
+  String(route.query.status || "all")
+);
+const keyword = useSessionState("admin.appointments.keyword", "");
 const filters = [
   { id: "all", label: "全部" },
   { id: "pending", label: "待接单" },
@@ -136,7 +147,7 @@ const filters = [
 
 const allForScope = computed(() => {
   const list = booking.adminAppointments();
-  const scopeId = catalog.adminScopeHospitalId;
+  const scopeId = scopeHospitalId.value;
   if (!scopeId) return list;
   return list.filter((item) => item.hospitalId === scopeId);
 });
@@ -177,8 +188,22 @@ const appointments = computed(() => {
   });
 });
 
+watch(
+  () => route.query,
+  (query) => {
+    if (route.name !== "AdminAppointments") return;
+    if (typeof query.status === "string" && query.status) {
+      status.value = query.status;
+    }
+    if (typeof query.mine === "string" && query.mine) {
+      onlyMine.value = query.mine === "1";
+    }
+  },
+  { immediate: true }
+);
+
 function pickHospital(event) {
-  catalog.setAdminHospitalScope(event.target.value);
+  setScope(event.target.value);
 }
 
 watch([status, onlyMine], () => {

@@ -29,8 +29,12 @@
 import { computed } from "vue";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
+
+defineOptions({ name: "AdminManage" });
+usePageScroll("AdminManage");
 
 const session = useSessionStore();
 const catalog = useCatalogStore();

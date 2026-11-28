@@ -75,19 +75,22 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
+import { useSessionState } from "@/composables/useSessionState";
 import { tierMeta } from "@/utils/coverage";
 import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
 import AdminExpertEditorSheet from "@/components/admin/AdminExpertEditorSheet.vue";
 
 defineOptions({ name: "AdminExperts" });
+usePageScroll("AdminExperts");
 
 const catalog = useCatalogStore();
 const session = useSessionStore();
-const hospitalId = ref(
-  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
-);
-const search = ref("");
+const { scopeHospitalId: hospitalId, setScope } =
+  useAdminScope("AdminExperts");
+const search = useSessionState("admin.experts.search", "");
 const editorOpen = ref(false);
 const editorExpertId = ref("");
 const experts = computed(() => {
@@ -131,10 +134,7 @@ function themeMonths(item) {
 }
 
 function onHospitalChange(event) {
-  hospitalId.value = event.target.value;
-  if (session.isSuperadmin) {
-    catalog.setAdminHospitalScope(hospitalId.value);
-  }
+  setScope(event.target.value);
 }
 
 function openEditor(id = "") {

@@ -19,6 +19,7 @@
             :alt="expert.name"
             width="100"
             height="124"
+            fetchpriority="high"
             decoding="async"
             @error="onDetailPhotoError"
           />

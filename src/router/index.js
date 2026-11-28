@@ -1,6 +1,9 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import { useSessionStore } from "@/stores/session";
-import { setPageScrollNavigating } from "@/composables/usePageScroll";
+import {
+  readPageScroll,
+  setPageScrollNavigating
+} from "@/composables/usePageScroll";
 import ClientShell from "@/layouts/ClientShell.vue";
 import AdminShell from "@/layouts/AdminShell.vue";
 import LoginPage from "@/pages/LoginPage.vue";
@@ -264,15 +267,21 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes,
   scrollBehavior(to, from, savedPosition) {
-    if (savedPosition) return savedPosition;
+    if (savedPosition) {
+      const savedTop = Number(savedPosition.top) || 0;
+      if (savedTop > 0) return savedPosition;
+      const remembered = readPageScroll(to.path);
+      return remembered ? { left: 0, top: remembered } : savedPosition;
+    }
     if (to.hash) return { el: to.hash, behavior: "smooth" };
     if (to.path === from.path) return false;
-    return { top: 0 };
+    return { left: 0, top: 0 };
   }
 });
 
 router.beforeEach((to) => {
-  setPageScrollNavigating(true);
+  const current = router.currentRoute.value;
+  setPageScrollNavigating(true, current.matched.length ? current.path : "");
   const session = useSessionStore();
   if (to.meta.requireClient && !session.isClientLoggedIn) {
     return { path: "/login", query: { redirect: to.fullPath } };
@@ -303,5 +312,32 @@ router.afterEach(() => {
 router.afterEach((to) => {
   document.title = `${to.meta.title || "名医入企"} · 北京大学国际医院`;
 });
+
+let prefetchStarted = false;
+
+/**
+ * 首屏稳定后预取主路径代码块，减少第一次点击底部导航时的白屏等待。
+ * 只预取代码，不预取任何业务数据。
+ */
+export function prefetchPrimaryRoutes() {
+  if (prefetchStarted) return;
+  prefetchStarted = true;
+  const connection = navigator.connection || navigator.mozConnection;
+  if (connection?.saveData) return;
+  const run = () => {
+    [
+      ExpertsPage,
+      ThemesPage,
+      AppointmentsPage,
+      DemandsPage,
+      MePage,
+      BookingPage
+    ].forEach((load) => load().catch(() => {}));
+  };
+  const idle = window.requestIdleCallback
+    ? window.requestIdleCallback.bind(window)
+    : (callback) => window.setTimeout(callback, 1200);
+  idle(run, { timeout: 3500 });
+}
 
 export default router;

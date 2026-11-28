@@ -1,7 +1,7 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
-import router from "./router";
+import router, { prefetchPrimaryRoutes } from "./router";
 import { ensureDemoRecords, ensureSeedData } from "./data/bootstrap";
 import { useSessionStore } from "./stores/session";
 import { useCatalogStore } from "./stores/catalog";
@@ -14,6 +14,10 @@ import "./assets/app.css";
 if (!isApiMode()) {
   ensureSeedData();
   ensureDemoRecords();
+}
+
+if ("scrollRestoration" in window.history) {
+  window.history.scrollRestoration = "manual";
 }
 
 const app = createApp(App);
@@ -38,6 +42,7 @@ async function bootstrap() {
   if (!isApiMode()) {
     session.hydrate();
     app.mount("#app");
+    schedulePrefetch();
     return;
   }
   try {
@@ -52,6 +57,15 @@ async function bootstrap() {
     console.error("初始化接口数据失败", error);
   }
   app.mount("#app");
+  schedulePrefetch();
+}
+
+function schedulePrefetch() {
+  if (document.readyState === "complete") {
+    window.setTimeout(prefetchPrimaryRoutes, 600);
+    return;
+  }
+  window.addEventListener("load", prefetchPrimaryRoutes, { once: true });
 }
 
 bootstrap();

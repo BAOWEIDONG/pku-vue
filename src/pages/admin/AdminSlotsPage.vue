@@ -63,7 +63,7 @@
       </section>
 
       <div v-if="selectedExpert" class="slot-doctor-card">
-        <img :src="expertThumbUrl(selectedExpert)" :alt="selectedExpert.name" />
+        <img :src="expertThumbUrl(selectedExpert)" :alt="selectedExpert.name" decoding="async" />
         <div>
           <strong>{{ selectedExpert.name }} · {{ tierTitle(selectedExpert.tier) }}</strong>
           <span>
@@ -214,20 +214,24 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { isoDate } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
 import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
 
+defineOptions({ name: "AdminSlots" });
+usePageScroll("AdminSlots");
+
 const catalog = useCatalogStore();
 const booking = useBookingStore();
 const session = useSessionStore();
 const ui = useUiStore();
+const { scopeHospitalId: hospitalId, setScope } =
+  useAdminScope("AdminSlots");
 const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
 const today = isoDate(new Date());
-const hospitalId = ref(
-  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
-);
 const expertId = ref("");
 const doctorSearch = ref("");
 const month = ref(today.slice(0, 7));
@@ -373,12 +377,9 @@ function setDraft(doctorId, date, value) {
 }
 
 function onHospitalChange(event) {
-  hospitalId.value = event.target.value;
+  setScope(event.target.value);
   expertId.value = "";
   resetDraft();
-  if (session.isSuperadmin) {
-    catalog.setAdminHospitalScope(hospitalId.value);
-  }
 }
 
 function shiftMonth(delta) {

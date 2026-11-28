@@ -114,19 +114,23 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+
+defineOptions({ name: "AdminTemplates" });
+usePageScroll("AdminTemplates");
 
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
+const { scopeHospitalId: hospitalId, setScope } =
+  useAdminScope("AdminTemplates");
 const services = SERVICES;
 const editorOpen = ref(false);
-const hospitalId = ref(
-  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
-);
 const emptyDraft = () => ({
   id: "",
   name: "",
@@ -164,10 +168,7 @@ function openNew() {
 }
 
 function onHospitalChange(event) {
-  hospitalId.value = event.target.value;
-  if (session.isSuperadmin) {
-    catalog.setAdminHospitalScope(hospitalId.value);
-  }
+  setScope(event.target.value);
 }
 
 function edit(item) {

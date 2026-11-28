@@ -2,7 +2,7 @@
   <div class="admin-demand-list">
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="catalog.adminScopeHospitalId" @change="pickHospital">
+      <select :value="scopeHospitalId" @change="pickHospital">
         <option value="">全部医院</option>
         <option v-for="hospital in catalog.activeHospitals" :key="hospital.id" :value="hospital.id">
           {{ hospital.name }}
@@ -83,23 +83,28 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
+import { useSessionState } from "@/composables/useSessionState";
 import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import EmptyState from "@/components/EmptyState.vue";
 
 defineOptions({ name: "AdminDemands" });
+usePageScroll("AdminDemands");
 
 const router = useRouter();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
-const status = ref("all");
+const { scopeHospitalId, setScope } = useAdminScope("AdminDemands");
+const status = useSessionState("admin.demands.status", "all");
 const filters = [
   { id: "all", label: "全部" },
   { id: "pending", label: "待联系" },
@@ -111,7 +116,7 @@ const filters = [
 ];
 const allDemands = computed(() => {
   const list = booking.adminDemands();
-  const scopeId = catalog.adminScopeHospitalId;
+  const scopeId = scopeHospitalId.value;
   if (!scopeId) return list;
   return list.filter((item) => item.targetHospitalId === scopeId);
 });
@@ -132,7 +137,7 @@ function countBy(id) {
 }
 
 function pickHospital(event) {
-  catalog.setAdminHospitalScope(event.target.value);
+  setScope(event.target.value);
 }
 
 function statusOf(item) {

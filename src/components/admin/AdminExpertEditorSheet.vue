@@ -27,7 +27,7 @@
         <div class="sheet__body">
           <div class="sheet-pad">
             <div class="doctor-photo-editor">
-              <img :src="avatarPreview" alt="专家头像预览" />
+              <img :src="avatarPreview" alt="专家头像预览" decoding="async" />
               <div>
                 <strong>专家头像</strong>
                 <p>可上传照片；未上传时使用默认医疗头像。</p>
@@ -352,7 +352,9 @@ watch(
 
 function createBlank(expert = null) {
   const defaultHospitalId =
-    session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId;
+    session.isSuperadmin
+      ? catalog.adminScopeFor("AdminExperts")
+      : session.adminHospitalId;
   const photo = expert?.photo || "";
   return {
     id: expert?.id || "",

@@ -58,15 +58,19 @@
 import { computed, ref } from "vue";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 import AdminThemeEditorSheet from "@/components/admin/AdminThemeEditorSheet.vue";
 
+defineOptions({ name: "AdminThemes" });
+usePageScroll("AdminThemes");
+
 const catalog = useCatalogStore();
 const session = useSessionStore();
-const hospitalId = ref(
-  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
-);
+const { scopeHospitalId: hospitalId, setScope } =
+  useAdminScope("AdminThemes");
 const themes = computed(() => catalog.themesForHospital(hospitalId.value));
 const hospitalName = computed(
   () => catalog.hospitalById(hospitalId.value)?.name || "当前医院"
@@ -86,10 +90,7 @@ function coverageSummary(theme) {
 }
 
 function onHospitalChange(event) {
-  hospitalId.value = event.target.value;
-  if (session.isSuperadmin) {
-    catalog.setAdminHospitalScope(hospitalId.value);
-  }
+  setScope(event.target.value);
 }
 
 function openEditor(id) {

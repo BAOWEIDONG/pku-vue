@@ -218,11 +218,12 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { SERVICES, SERVICE_IDS } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import { usePageScroll } from "@/composables/usePageScroll";
+import { useSessionState } from "@/composables/useSessionState";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertCard from "@/components/ExpertCard.vue";
@@ -235,25 +236,37 @@ const route = useRoute();
 const router = useRouter();
 const catalog = useCatalogStore();
 const cityOpen = ref(false);
-const searchOpen = ref(false);
-const search = ref(String(route.query.q || ""));
-const scope = ref(route.query.scope === "all" ? "all" : "nearby");
-const tier = ref(
+const search = useSessionState("experts.search", String(route.query.q || ""));
+const searchOpen = useSessionState(
+  "experts.searchOpen",
+  Boolean(search.value)
+);
+const scope = useSessionState(
+  "experts.scope",
+  route.query.scope === "all" ? "all" : "nearby"
+);
+const tier = useSessionState(
+  "experts.tier",
   ["elite", "director", "specialist"].includes(String(route.query.tier))
     ? String(route.query.tier)
     : "all"
 );
-const service = ref(
+const service = useSessionState(
+  "experts.service",
   Number(route.query.month) > 0
     ? "讲座"
     : SERVICE_IDS.includes(String(route.query.service))
       ? String(route.query.service)
       : "all"
 );
-const month = ref(Number(route.query.month) || 0);
-const dept = ref("all");
+const month = useSessionState(
+  "experts.month",
+  Number(route.query.month) || 0
+);
+const dept = useSessionState("experts.dept", "all");
 const currentMonthValue = getCurrentMonth();
-const availability = ref(
+const availability = useSessionState(
+  "experts.availability",
   route.query.all === "1"
     ? "all"
     : route.query.local === "1"
@@ -374,10 +387,19 @@ function applyRouteQuery(query = {}) {
   availability.value =
     query.all === "1" ? "all" : query.local === "1" ? "local" : "bookable";
   search.value = String(query.q || "");
+  if (search.value) searchOpen.value = true;
   dept.value = String(query.dept || "all");
 }
 
-watch(() => route.query, applyRouteQuery, { immediate: true, deep: true });
+watch(
+  () => route.query,
+  (query) => {
+    if (route.name !== "Experts") return;
+    if (!Object.keys(query).length) return;
+    applyRouteQuery(query);
+  },
+  { immediate: true, deep: true }
+);
 
 const scopeDescription = computed(() => {
   const region = `${catalog.currentProvince.replace("市", "")}${
@@ -410,19 +432,35 @@ const scopeHint = computed(() => {
 watch(month, (value) => {
   if (value) service.value = "讲座";
 });
-watch([scope, tier, service, month, dept, availability, search], () => {
-  const query = { ...route.query };
-  query.scope = scope.value === "all" ? "all" : undefined;
-  query.tier = tier.value !== "all" ? tier.value : undefined;
-  query.service = service.value !== "all" ? service.value : undefined;
-  query.month = month.value ? String(month.value) : undefined;
-  query.dept = dept.value !== "all" ? dept.value : undefined;
-  query.q = search.value || undefined;
-  query.all = availability.value === "all" ? "1" : undefined;
-  query.local = availability.value === "local" ? "1" : undefined;
-  Object.keys(query).forEach((key) => {
-    if (query[key] === undefined) delete query[key];
+let queryTimer = 0;
+
+function flushQuery() {
+  window.clearTimeout(queryTimer);
+  queryTimer = 0;
+  if (route.name !== "Experts") return;
+  const query = {};
+  if (route.query.hospitalId) query.hospitalId = route.query.hospitalId;
+  if (scope.value === "all") query.scope = "all";
+  if (tier.value !== "all") query.tier = tier.value;
+  if (service.value !== "all") query.service = service.value;
+  if (month.value) query.month = String(month.value);
+  if (dept.value !== "all") query.dept = dept.value;
+  if (search.value) query.q = search.value;
+  if (availability.value === "all") query.all = "1";
+  if (availability.value === "local") query.local = "1";
+  const target = router.resolve({
+    name: route.name,
+    params: route.params,
+    query
   });
-  router.replace({ query });
+  if (target.fullPath !== route.fullPath) router.replace({ query });
+}
+
+watch([scope, tier, service, month, dept, availability, search], () => {
+  window.clearTimeout(queryTimer);
+  queryTimer = window.setTimeout(flushQuery, 180);
 });
+
+onDeactivated(() => window.clearTimeout(queryTimer));
+onBeforeUnmount(() => window.clearTimeout(queryTimer));
 </script>

@@ -147,6 +147,7 @@
 
 <script setup>
 import { computed, reactive, ref } from "vue";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
@@ -154,6 +155,9 @@ import { useUiStore } from "@/stores/ui";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+
+defineOptions({ name: "AdminAccounts" });
+usePageScroll("AdminAccounts");
 
 const session = useSessionStore();
 const catalog = useCatalogStore();

@@ -99,7 +99,16 @@
         </RouterLink>
       </div>
       <RouterView v-slot="{ Component, route: currentRoute }">
-        <KeepAlive :include="['AdminAppointments', 'AdminDemands', 'AdminExperts']">
+        <KeepAlive
+          :include="[
+            'AdminAppointments',
+            'AdminDemands',
+            'AdminExperts',
+            'AdminSlots',
+            'AdminThemes',
+            'AdminTemplates'
+          ]"
+        >
           <component :is="Component" :key="currentRoute.name || currentRoute.path" />
         </KeepAlive>
       </RouterView>
@@ -182,8 +191,11 @@ const hospitalLabel = computed(
     (session.isSuperadmin ? "全部医院" : "未绑定医院")
 );
 const showChrome = computed(() => CHROME_ROUTES.has(String(route.name || "")));
+const currentScopeHospitalId = computed(() =>
+  catalog.adminScopeFor(String(route.name || ""))
+);
 const canCreateForHospital = computed(
-  () => !session.isSuperadmin || Boolean(catalog.adminScopeHospitalId)
+  () => !session.isSuperadmin || Boolean(currentScopeHospitalId.value)
 );
 const pageMeta = computed(() => {
   const base = PAGE_META[route.name] || PAGE_META.AdminAppointments;
@@ -196,7 +208,7 @@ const pageMeta = computed(() => {
   const scopeBadge =
     session.isSuperadmin &&
     hospitalRequiredPages.has(String(route.name || "")) &&
-    !catalog.adminScopeHospitalId
+    !currentScopeHospitalId.value
       ? "未选择医院"
       : hospitalLabel.value;
   if (route.name === "AdminDemands") {

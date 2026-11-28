@@ -42,8 +42,12 @@ import { ADMIN_ROLES } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
+
+defineOptions({ name: "AdminMe" });
+usePageScroll("AdminMe");
 
 const router = useRouter();
 const session = useSessionStore();

@@ -2,7 +2,7 @@
   <div class="admin-logs-page">
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="catalog.adminScopeHospitalId" @change="pickHospital">
+      <select :value="scopeHospitalId" @change="pickHospital">
         <option value="">全部医院</option>
         <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
           {{ item.name }}
@@ -32,15 +32,21 @@ import { computed } from "vue";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
+import { useAdminScope } from "@/composables/useAdminScope";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
+
+defineOptions({ name: "AdminLogs" });
+usePageScroll("AdminLogs");
 
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
+const { scopeHospitalId, setScope } = useAdminScope("AdminLogs");
 const logs = computed(() => {
   const hospitalId = session.isSuperadmin
-    ? catalog.adminScopeHospitalId
+    ? scopeHospitalId.value
     : session.adminHospitalId;
   return booking.operationLogs
     .filter((item) => !hospitalId || item.hospitalId === hospitalId)
@@ -48,6 +54,6 @@ const logs = computed(() => {
 });
 
 function pickHospital(event) {
-  catalog.setAdminHospitalScope(event.target.value);
+  setScope(event.target.value);
 }
 </script>

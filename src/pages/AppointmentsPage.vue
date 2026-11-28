@@ -165,13 +165,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useSessionStore } from "@/stores/session";
 import { formatDateZh } from "@/utils/date";
 import { usePageScroll } from "@/composables/usePageScroll";
+import { useSessionState } from "@/composables/useSessionState";
 import AppIcon from "@/components/AppIcon.vue";
 import AppointmentCard from "@/components/AppointmentCard.vue";
 
@@ -182,8 +183,9 @@ const router = useRouter();
 const route = useRoute();
 const booking = useBookingStore();
 const session = useSessionStore();
-const tab = ref("bookings");
-const status = ref(
+const tab = useSessionState("appointments.tab", "bookings");
+const status = useSessionState(
+  "appointments.status",
   typeof route.query.status === "string" ? route.query.status : "all"
 );
 const appointments = computed(() => booking.clientAppointments);
@@ -217,7 +219,8 @@ const filteredAppointments = computed(() =>
 watch(
   () => route.query.status,
   (value) => {
-    status.value = typeof value === "string" ? value : "all";
+    if (route.name !== "Appointments") return;
+    if (typeof value === "string" && value) status.value = value;
   }
 );
 

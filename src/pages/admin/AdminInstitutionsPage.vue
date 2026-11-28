@@ -245,9 +245,13 @@ import { useBookingStore } from "@/stores/booking";
 import { useOrganizationStore } from "@/stores/organizations";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import OrgPicker from "@/components/OrgPicker.vue";
+
+defineOptions({ name: "AdminInstitutions" });
+usePageScroll("AdminInstitutions");
 
 const session = useSessionStore();
 const booking = useBookingStore();

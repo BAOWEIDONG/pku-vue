@@ -27,7 +27,7 @@
         <div class="sheet__body">
           <div class="sheet-pad">
             <div class="theme-editor-cover">
-              <img :src="assetUrl(theme.image)" :alt="`${theme.month}月主题封面`" />
+              <img :src="assetUrl(theme.image)" :alt="`${theme.month}月主题封面`" decoding="async" />
               <div>
                 <strong>{{ theme.month }}月时令主题</strong>
                 <small>月封面由系统统一维护，内容可配置</small>

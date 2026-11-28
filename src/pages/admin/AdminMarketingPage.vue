@@ -122,10 +122,14 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { usePageScroll } from "@/composables/usePageScroll";
 import { assetUrl } from "@/utils/assets";
 import { compressImage } from "@/utils/image";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+
+defineOptions({ name: "AdminMarketing" });
+usePageScroll("AdminMarketing");
 
 const booking = useBookingStore();
 const catalog = useCatalogStore();

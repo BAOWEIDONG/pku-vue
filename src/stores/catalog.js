@@ -63,6 +63,7 @@ export const useCatalogStore = defineStore("catalog", () => {
         province: "北京市",
         hospitalId: "pkuih",
         adminHospitalId: "",
+        adminHospitalScopes: {},
         coords: null,
         locationStatus: "idle",
         regionChosen: false,
@@ -116,9 +117,6 @@ export const useCatalogStore = defineStore("catalog", () => {
       hospitalsForCity(currentCity.value)[0] ||
       activeHospitals.value[0] ||
       null
-  );
-  const adminScopeHospitalId = computed(
-    () => preferences.value.adminHospitalId || ""
   );
   const nearbyHospitals = computed(() => {
     const local = activeHospitals.value.filter(
@@ -198,8 +196,17 @@ export const useCatalogStore = defineStore("catalog", () => {
     });
   }
 
-  function setAdminHospitalScope(id) {
-    setPreference({ adminHospitalId: id || "" });
+  function adminScopeFor(key) {
+    const scopes = preferences.value.adminHospitalScopes || {};
+    return scopes[String(key || "")] || "";
+  }
+
+  function setAdminHospitalScope(key, id) {
+    const scopes = {
+      ...(preferences.value.adminHospitalScopes || {}),
+      [String(key || "")]: id || ""
+    };
+    setPreference({ adminHospitalScopes: scopes });
   }
 
   function hospitalsForCity(city) {
@@ -684,7 +691,7 @@ export const useCatalogStore = defineStore("catalog", () => {
     currentCity,
     currentProvince,
     currentHospital,
-    adminScopeHospitalId,
+    adminScopeFor,
     nearbyHospitals,
     persist,
     setPreference,
