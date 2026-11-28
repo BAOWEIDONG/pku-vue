@@ -6,37 +6,45 @@ import AdminShell from "@/layouts/AdminShell.vue";
 import LoginPage from "@/pages/LoginPage.vue";
 import ProfileCompletePage from "@/pages/ProfileCompletePage.vue";
 import HomePage from "@/pages/HomePage.vue";
-import ExpertsPage from "@/pages/ExpertsPage.vue";
-import ExpertDetailPage from "@/pages/ExpertDetailPage.vue";
-import ThemesPage from "@/pages/ThemesPage.vue";
-import ThemeDetailPage from "@/pages/ThemeDetailPage.vue";
-import BookingPage from "@/pages/BookingPage.vue";
-import AppointmentsPage from "@/pages/AppointmentsPage.vue";
-import AppointmentDetailPage from "@/pages/AppointmentDetailPage.vue";
-import DemandsPage from "@/pages/DemandsPage.vue";
-import DemandNewPage from "@/pages/DemandNewPage.vue";
-import DemandDetailPage from "@/pages/DemandDetailPage.vue";
-import MePage from "@/pages/MePage.vue";
-import ProfilePage from "@/pages/ProfilePage.vue";
-import MarketingPage from "@/pages/MarketingPage.vue";
 import AdminLoginPage from "@/pages/AdminLoginPage.vue";
-import AdminAppointmentsPage from "@/pages/admin/AdminAppointmentsPage.vue";
-import AdminAppointmentDetailPage from "@/pages/admin/AdminAppointmentDetailPage.vue";
-import AdminDemandsPage from "@/pages/admin/AdminDemandsPage.vue";
-import AdminDemandDetailPage from "@/pages/admin/AdminDemandDetailPage.vue";
-import AdminSlotsPage from "@/pages/admin/AdminSlotsPage.vue";
-import AdminExpertsPage from "@/pages/admin/AdminExpertsPage.vue";
-import AdminExpertEditorPage from "@/pages/admin/AdminExpertEditorPage.vue";
-import AdminThemesPage from "@/pages/admin/AdminThemesPage.vue";
-import AdminThemeEditorPage from "@/pages/admin/AdminThemeEditorPage.vue";
-import AdminTemplatesPage from "@/pages/admin/AdminTemplatesPage.vue";
-import AdminMarketingPage from "@/pages/admin/AdminMarketingPage.vue";
-import AdminHospitalsPage from "@/pages/admin/AdminHospitalsPage.vue";
-import AdminAccountsPage from "@/pages/admin/AdminAccountsPage.vue";
-import AdminInstitutionsPage from "@/pages/admin/AdminInstitutionsPage.vue";
-import AdminLogsPage from "@/pages/admin/AdminLogsPage.vue";
-import AdminManagePage from "@/pages/admin/AdminManagePage.vue";
-import AdminMePage from "@/pages/admin/AdminMePage.vue";
+
+const ExpertsPage = () => import("@/pages/ExpertsPage.vue");
+const ExpertDetailPage = () => import("@/pages/ExpertDetailPage.vue");
+const ThemesPage = () => import("@/pages/ThemesPage.vue");
+const ThemeDetailPage = () => import("@/pages/ThemeDetailPage.vue");
+const BookingPage = () => import("@/pages/BookingPage.vue");
+const AppointmentsPage = () => import("@/pages/AppointmentsPage.vue");
+const AppointmentDetailPage = () =>
+  import("@/pages/AppointmentDetailPage.vue");
+const DemandsPage = () => import("@/pages/DemandsPage.vue");
+const DemandNewPage = () => import("@/pages/DemandNewPage.vue");
+const DemandDetailPage = () => import("@/pages/DemandDetailPage.vue");
+const MePage = () => import("@/pages/MePage.vue");
+const ProfilePage = () => import("@/pages/ProfilePage.vue");
+const MarketingPage = () => import("@/pages/MarketingPage.vue");
+const AdminAppointmentsPage = () =>
+  import("@/pages/admin/AdminAppointmentsPage.vue");
+const AdminAppointmentDetailPage = () =>
+  import("@/pages/admin/AdminAppointmentDetailPage.vue");
+const AdminDemandsPage = () => import("@/pages/admin/AdminDemandsPage.vue");
+const AdminDemandDetailPage = () =>
+  import("@/pages/admin/AdminDemandDetailPage.vue");
+const AdminSlotsPage = () => import("@/pages/admin/AdminSlotsPage.vue");
+const AdminExpertsPage = () => import("@/pages/admin/AdminExpertsPage.vue");
+const AdminExpertEditorPage = () =>
+  import("@/pages/admin/AdminExpertEditorPage.vue");
+const AdminThemesPage = () => import("@/pages/admin/AdminThemesPage.vue");
+const AdminThemeEditorPage = () =>
+  import("@/pages/admin/AdminThemeEditorPage.vue");
+const AdminTemplatesPage = () => import("@/pages/admin/AdminTemplatesPage.vue");
+const AdminMarketingPage = () => import("@/pages/admin/AdminMarketingPage.vue");
+const AdminHospitalsPage = () => import("@/pages/admin/AdminHospitalsPage.vue");
+const AdminAccountsPage = () => import("@/pages/admin/AdminAccountsPage.vue");
+const AdminInstitutionsPage = () =>
+  import("@/pages/admin/AdminInstitutionsPage.vue");
+const AdminLogsPage = () => import("@/pages/admin/AdminLogsPage.vue");
+const AdminManagePage = () => import("@/pages/admin/AdminManagePage.vue");
+const AdminMePage = () => import("@/pages/admin/AdminMePage.vue");
 
 const routes = [
   {

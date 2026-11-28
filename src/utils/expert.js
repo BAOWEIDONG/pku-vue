@@ -40,7 +40,12 @@ export function expertThumbUrl(expert) {
 }
 
 export function expertDetailPhotoUrl(expert) {
-  if (expert?.photoDetail) return assetUrl(expert.photoDetail);
+  const detail = String(expert?.photoDetail || "");
+  const matched = detail.match(
+    /assets\/doctors\/details\/([^/]+)\.(?:webp|jpe?g|png)$/i
+  );
+  if (matched) return assetUrl(`assets/doctors/details-sm/${matched[1]}.jpg`);
+  if (detail) return assetUrl(detail);
   return expertAvatarUrl(expert);
 }
 

@@ -24,7 +24,12 @@
         </div>
       </div>
       <div class="matched-resource">
-        <img :src="assetUrl(matchedExpert?.photoCard || matchedExpert?.avatar)" alt="" />
+        <img
+          :src="assetUrl(matchedExpert?.photoCard || matchedExpert?.avatar)"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
         <div>
           <span class="tier-tag" :class="`tier-tag--${demand.matched.tier}`">
             {{ tierMeta(demand.matched.tier).short }}

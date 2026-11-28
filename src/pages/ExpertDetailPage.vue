@@ -20,6 +20,7 @@
             width="100"
             height="124"
             decoding="async"
+            @error="onDetailPhotoError"
           />
           <div>
             <h1>{{ expert.name }}</h1>
@@ -179,9 +180,11 @@ import { useSessionStore } from "@/stores/session";
 import { currentMonth } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
 import {
+  expertAvatarUrl,
   expertDetailPhotoUrl,
   formatMonthDay
 } from "@/utils/expert";
+import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 
 defineOptions({ name: "ExpertDetailPage" });
@@ -195,6 +198,15 @@ const lockedMonth = computed(() => Number(route.query.month) || 0);
 const currentMonthValue = currentMonth();
 const selectedMonth = ref(lockedMonth.value || currentMonthValue);
 const months = Array.from({ length: 12 }, (_, index) => index + 1);
+
+function onDetailPhotoError(event) {
+  const fallback = expert.value?.photoDetail
+    ? assetUrl(expert.value.photoDetail)
+    : expertAvatarUrl(expert.value);
+  if (event.target && event.target.src !== fallback) {
+    event.target.src = fallback;
+  }
+}
 
 const tier = computed(() => tierMeta(expert.value?.tier));
 const tierLongLabel = computed(

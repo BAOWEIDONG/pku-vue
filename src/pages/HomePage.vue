@@ -2,14 +2,20 @@
   <div class="screen">
     <section class="hero">
       <div class="hero__media">
-        <img
-          :src="heroUrl()"
-          alt="北京大学国际医院"
-          width="960"
-          height="411"
-          fetchpriority="high"
-          decoding="async"
-        />
+        <picture>
+          <source
+            media="(max-width: 640px)"
+            :srcset="heroMobileUrl()"
+          />
+          <img
+            :src="heroUrl()"
+            alt="北京大学国际医院"
+            width="960"
+            height="411"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
       </div>
       <div class="hero__content">
         <div class="hero-hospital">
@@ -226,7 +232,7 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
-import { heroUrl } from "@/utils/assets";
+import { heroMobileUrl, heroUrl } from "@/utils/assets";
 import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertMini from "@/components/ExpertMini.vue";

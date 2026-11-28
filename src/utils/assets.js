@@ -13,3 +13,7 @@ export function logoUrl() {
 export function heroUrl() {
   return assetUrl("assets/hero-campus-960.jpg");
 }
+
+export function heroMobileUrl() {
+  return assetUrl("assets/hero-campus-640.jpg");
+}

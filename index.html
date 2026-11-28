@@ -21,8 +21,22 @@
       content="把医学专家请到企业身边。在线预约专家讲堂与健康咨询，院方项目组全程跟进。"
     />
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
-    <link rel="preload" href="./assets/hero-campus-960.jpg" as="image" fetchpriority="high" />
     <link rel="preload" href="./assets/logo.svg" as="image" />
+    <script>
+      (function () {
+        var hash = window.location.hash || "#/";
+        if (hash !== "#/" && hash !== "#") return;
+        var mobile = window.matchMedia("(max-width: 640px)").matches;
+        var link = document.createElement("link");
+        link.rel = "preload";
+        link.as = "image";
+        link.setAttribute("fetchpriority", "high");
+        link.href = mobile
+          ? "./assets/hero-campus-640.jpg"
+          : "./assets/hero-campus-960.jpg";
+        document.head.appendChild(link);
+      })();
+    </script>
     <title>名医入企 · 北京大学国际医院企业健康服务</title>
   </head>
   <body>

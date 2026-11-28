@@ -570,7 +570,12 @@
               </button>
             </div>
             <div class="doctor-hero__person">
-              <img :src="expertAvatarUrl(previewDoctor)" :alt="previewDoctor.name" decoding="async" />
+              <img
+                :src="expertAvatarUrl(previewDoctor)"
+                :alt="previewDoctor.name"
+                loading="lazy"
+                decoding="async"
+              />
               <div>
                 <h1>{{ previewDoctor.name }}</h1>
                 <p>{{ previewDoctor.deptTitle }}</p>
@@ -638,7 +643,12 @@
         >
           <div class="sheet__grabber theme-sheet__grabber"></div>
           <div class="theme-hero">
-            <img :src="assetUrl(activeTheme.image)" alt="" decoding="async" />
+            <img
+              :src="assetUrl(activeTheme.image)"
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
             <div class="theme-hero__shade"></div>
             <div class="theme-hero__top">
               <span><AppIcon name="leaf" :size="13" /> 时令主题 · 讲座</span>
