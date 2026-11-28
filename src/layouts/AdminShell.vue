@@ -117,13 +117,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMIN_ROLES } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useEdgeSwipeBack } from "@/composables/useEdgeSwipeBack";
+import { prefetchAdminRoutes } from "@/router/prefetch";
 import { logoUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -134,6 +135,7 @@ const catalog = useCatalogStore();
 const booking = useBookingStore();
 const pending = ref("");
 useEdgeSwipeBack(router, "/admin");
+onMounted(prefetchAdminRoutes);
 
 const PAGE_META = {
   AdminAppointments: {
