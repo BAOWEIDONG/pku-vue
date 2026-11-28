@@ -14,6 +14,10 @@ export function heroUrl() {
   return assetUrl("assets/hero-campus-960.jpg");
 }
 
+export function heroSmallUrl() {
+  return assetUrl("assets/hero-campus-480.jpg");
+}
+
 export function heroMobileUrl() {
   return assetUrl("assets/hero-campus-640.jpg");
 }

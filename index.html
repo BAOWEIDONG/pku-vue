@@ -26,14 +26,17 @@
       (function () {
         var hash = window.location.hash || "#/";
         if (hash !== "#/" && hash !== "#") return;
-        var mobile = window.matchMedia("(max-width: 640px)").matches;
+        var width = window.innerWidth || document.documentElement.clientWidth;
         var link = document.createElement("link");
         link.rel = "preload";
         link.as = "image";
         link.setAttribute("fetchpriority", "high");
-        link.href = mobile
-          ? "./assets/hero-campus-640.jpg"
-          : "./assets/hero-campus-960.jpg";
+        link.href =
+          width <= 480
+            ? "./assets/hero-campus-480.jpg"
+            : width <= 640
+              ? "./assets/hero-campus-640.jpg"
+              : "./assets/hero-campus-960.jpg";
         document.head.appendChild(link);
       })();
     </script>

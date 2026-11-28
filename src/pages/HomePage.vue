@@ -4,6 +4,10 @@
       <div class="hero__media">
         <picture>
           <source
+            media="(max-width: 480px)"
+            :srcset="heroSmallUrl()"
+          />
+          <source
             media="(max-width: 640px)"
             :srcset="heroMobileUrl()"
           />
@@ -232,7 +236,7 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
-import { heroMobileUrl, heroUrl } from "@/utils/assets";
+import { heroMobileUrl, heroSmallUrl, heroUrl } from "@/utils/assets";
 import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertMini from "@/components/ExpertMini.vue";
