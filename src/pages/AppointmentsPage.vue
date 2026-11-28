@@ -1,5 +1,28 @@
 <template>
   <div class="screen">
+    <template v-if="!session.isClientLoggedIn">
+      <header class="page-head">
+        <span class="eyebrow"><i></i> My Activities</span>
+        <h1>我的预约</h1>
+        <p>登录后查看预约进度、院方方案与项目对接人。</p>
+      </header>
+      <div class="login-required">
+        <span class="login-required__icon">
+          <AppIcon name="user" :size="28" />
+        </span>
+        <h2>登录企业账号</h2>
+        <p>登录后可提交预约与提需、确认院方方案，并在下次打开时保持登录状态。</p>
+        <RouterLink
+          class="btn btn--primary btn--block"
+          :to="{ path: '/login', query: { redirect: '/appointments' } }"
+        >
+          登录 / 注册
+          <AppIcon name="arrowRight" :size="15" />
+        </RouterLink>
+      </div>
+    </template>
+
+    <template v-else>
     <header class="page-head page-head--row">
       <div>
         <span class="eyebrow"><i></i> My Activities</span>
@@ -137,6 +160,7 @@
         </RouterLink>
       </div>
     </template>
+    </template>
   </div>
 </template>
 
@@ -145,6 +169,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
+import { useSessionStore } from "@/stores/session";
 import { formatDateZh } from "@/utils/date";
 import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
@@ -156,6 +181,7 @@ usePageScroll("Appointments");
 const router = useRouter();
 const route = useRoute();
 const booking = useBookingStore();
+const session = useSessionStore();
 const tab = ref("bookings");
 const status = ref(
   typeof route.query.status === "string" ? route.query.status : "all"

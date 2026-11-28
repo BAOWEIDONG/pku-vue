@@ -96,13 +96,16 @@ const topics = computed(() => {
 });
 
 function openTheme() {
-  router.push(`/themes/${month.value}`);
+  router.push({
+    path: `/themes/${month.value}`,
+    query: { hospitalId: hospitalId.value }
+  });
 }
 
 function openTopic(index) {
   router.push({
     path: `/themes/${month.value}`,
-    query: { topic: String(index) }
+    query: { topic: String(index), hospitalId: hospitalId.value }
   });
 }
 </script>

@@ -38,13 +38,6 @@
       </label>
     </section>
     <section class="form-section-card section-gutter">
-      <h2>讲座覆盖城市 <em>*</em></h2>
-      <p class="form-section-help">
-        通过省市级联添加多个城市。仅当前城市在覆盖范围内的机构可看到并预约该主题。
-      </p>
-      <CoveragePicker v-model="draft.coverageLabels" />
-    </section>
-    <section class="form-section-card section-gutter">
       <div class="form-section-title-row">
         <h2>课题与主讲专家 <em>*</em></h2>
         <button type="button" class="text-link" @click="addTopic">
@@ -52,7 +45,7 @@
         </button>
       </div>
       <p class="form-section-help">
-        每位专家在课题行内只选择一次，不再单独维护“绑定本院医生”列表。
+        每位专家在课题行内只选择一次。课题履约城市独立配置，并自动汇总为本月主题的覆盖范围。
       </p>
       <div class="admin-topic-editor-list">
         <article v-for="(topic, index) in draft.topics" :key="topic.id" class="admin-topic-editor">
@@ -71,22 +64,25 @@
               <span>科室 / 病种 <em>*</em></span>
               <input v-model.trim="topic.dept" placeholder="如：心血管" />
             </label>
-            <label class="form-field">
-              <span>主讲专家 <em>*</em></span>
-              <span class="form-select">
-                <select v-model="topic.expertId" @change="onExpertChange(topic)">
-                  <option value="" disabled>选择本院讲座专家</option>
-                  <option v-for="expert in doctorOptions" :key="expert.id" :value="expert.id">
-                    {{ expert.name }} · {{ tierMeta(expert.tier).short }} · {{ expert.dept }}
-                  </option>
-                </select>
-                <AppIcon name="chevronDown" :size="14" />
-              </span>
-            </label>
+            <ExpertSelect
+              v-model="topic.expertId"
+              :experts="doctorOptions"
+              label="主讲专家"
+              required
+              placeholder="搜索并选择本院讲座专家"
+              @change="onExpertChange(topic)"
+            />
           </div>
           <div class="topic-expert-preview" v-if="expertOf(topic)">
             <img :src="assetUrl(expertOf(topic).photoCard || expertOf(topic).avatar)" alt="" />
             <div><strong>{{ expertOf(topic).name }}</strong><small>{{ expertOf(topic).deptTitle }} · {{ expertOf(topic).specialty }}</small></div>
+          </div>
+          <div class="topic-coverage-editor">
+            <span>课题履约城市 <em>*</em></span>
+            <CoveragePicker
+              v-model="topic.coverageLabels"
+              :default-province="hospital?.province || ''"
+            />
           </div>
         </article>
       </div>
@@ -114,6 +110,7 @@ import { tierMeta } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import CoveragePicker from "@/components/CoveragePicker.vue";
+import ExpertSelect from "@/components/ExpertSelect.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -165,7 +162,7 @@ function addTopic() {
     expertId: "",
     professionalTitle: "",
     coverage: "",
-    coverageLabels: [...draft.coverageLabels],
+    coverageLabels: [],
     active: true
   });
 }
@@ -177,7 +174,6 @@ function removeTopic(index) {
 async function save() {
   if (!draft.season?.trim()) return ui.error("请填写时令名称。");
   if (!draft.focus?.trim()) return ui.error("请填写本月焦点。");
-  if (!draft.coverageLabels.length) return ui.error("请至少添加一个覆盖城市。");
   if (!draft.topics.length) return ui.error("请至少添加一个讲座课题。");
   for (const [index, topic] of draft.topics.entries()) {
     if (!topic.title?.trim()) return ui.error(`课题 ${index + 1} 请填写讲座主题。`);
@@ -187,11 +183,18 @@ async function save() {
     if (!expert?.services.includes("讲座")) {
       return ui.error(`课题 ${index + 1} 所选专家不提供讲座服务。`);
     }
-    topic.coverageLabels = [...draft.coverageLabels];
+    if (!topic.coverageLabels?.length) {
+      return ui.error(`课题 ${index + 1} 请至少配置一个履约城市。`);
+    }
+    topic.coverage = topic.coverageLabels.join(" / ");
     topic.professionalTitle = expert?.deptTitle || "";
   }
+  const coverageLabels = [
+    ...new Set(draft.topics.flatMap((topic) => topic.coverageLabels || []))
+  ];
   const saved = await catalog.saveTheme({
     ...draft,
+    coverageLabels,
     hospitalId: theme.value.hospitalId,
     month: theme.value.month,
     active: true

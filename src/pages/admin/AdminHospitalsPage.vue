@@ -140,8 +140,33 @@
       </label>
       <label class="form-field">
         <span>详细地址 <em>*</em></span>
-        <textarea v-model.trim="hospitalDraft.address" rows="3"></textarea>
+        <textarea
+          v-model.trim="hospitalDraft.address"
+          rows="3"
+          @blur="autoFillCoordinates"
+        ></textarea>
       </label>
+      <div class="geo-locate-row">
+        <button
+          class="btn btn--soft btn--sm"
+          type="button"
+          :disabled="geocoding"
+          @click="fillCoordinatesFromAddress"
+        >
+          <AppIcon name="location" :size="13" />
+          {{ geocoding ? "正在定位…" : "根据地址自动带出经纬度" }}
+        </button>
+        <a
+          v-if="hospitalDraft.lat && hospitalDraft.lng"
+          class="text-link"
+          :href="mapPreviewUrl"
+          target="_blank"
+          rel="noopener"
+        >
+          高德查看
+          <AppIcon name="arrowRight" :size="12" />
+        </a>
+      </div>
       <div class="form-grid-2">
         <label class="form-field">
           <span>纬度 <em>*</em></span>
@@ -152,7 +177,9 @@
           <input v-model.number="hospitalDraft.lng" type="number" step="0.000001" placeholder="如：116.263899" />
         </label>
       </div>
-      <p class="detail-note">不使用地图选点，直接填写经纬度即可。经纬度用于按定位计算医院距离和排序。</p>
+      <p class="detail-note">
+        离开地址输入框会尝试自动带出经纬度，也可点击按钮重新定位或直接手填微调。经纬度用于按定位计算医院距离和排序。
+      </p>
       <template #footer>
         <button type="button" class="btn btn--ghost" @click="hospitalEditorOpen = false">取消</button>
         <button type="button" class="btn btn--primary" @click="saveHospital">保存医院</button>
@@ -220,6 +247,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { getChinaCities } from "@/data/bootstrap";
+import { amapMarkerUrl, geocodeAddress } from "@/services/geocode";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
@@ -235,6 +263,8 @@ const data = getChinaCities();
 const provinces = Object.keys(data);
 const hospitalEditorOpen = ref(false);
 const accountEditorOpen = ref(false);
+const geocoding = ref(false);
+const lastGeocodedAddress = ref("");
 const hospitalDraft = reactive({
   id: "",
   name: "",
@@ -260,6 +290,9 @@ const accountRoles = [
   { id: "superadmin", label: "超级管理员", desc: "拥有全局权限，可配置医院、账号与全部号源。" }
 ];
 const cities = computed(() => data[hospitalDraft.province] || []);
+const mapPreviewUrl = computed(() =>
+  amapMarkerUrl(hospitalDraft.lat, hospitalDraft.lng, hospitalDraft.name)
+);
 const hospitals = computed(() =>
   catalog.hospitals.filter((item) => item.active !== false)
 );
@@ -313,6 +346,7 @@ function edit(item) {
     ...item,
     contactPhone: item.contactPhone || item.phone || ""
   });
+  lastGeocodedAddress.value = String(item.address || "").trim();
   hospitalEditorOpen.value = true;
 }
 
@@ -327,6 +361,7 @@ function openNewHospital() {
     lat: "",
     lng: ""
   });
+  lastGeocodedAddress.value = "";
   hospitalEditorOpen.value = true;
 }
 
@@ -355,6 +390,39 @@ function openAccountNew(role, hospitalId = "") {
 
 function onProvinceChange() {
   hospitalDraft.city = cities.value[0] || "";
+}
+
+async function fillCoordinatesFromAddress(options = {}) {
+  const { silent = false } = options;
+  if (geocoding.value) return;
+  if (!hospitalDraft.address) {
+    if (!silent) ui.error("请先填写详细地址。");
+    return;
+  }
+  const address = String(hospitalDraft.address || "").trim();
+  geocoding.value = true;
+  const result = await geocodeAddress({
+    address,
+    city: hospitalDraft.city,
+    province: hospitalDraft.province
+  });
+  geocoding.value = false;
+  if (!result.ok) {
+    if (!silent) ui.error(result.message);
+    return;
+  }
+  hospitalDraft.lat = result.lat;
+  hospitalDraft.lng = result.lng;
+  lastGeocodedAddress.value = address;
+  if (silent) return;
+  if (result.message) ui.toast(result.message, "info", 3200);
+  else ui.success("已根据地址带出经纬度，可再手动微调");
+}
+
+function autoFillCoordinates() {
+  const address = String(hospitalDraft.address || "").trim();
+  if (!address || address === lastGeocodedAddress.value) return;
+  fillCoordinatesFromAddress({ silent: true });
 }
 
 async function saveHospital() {

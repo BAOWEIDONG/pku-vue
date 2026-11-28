@@ -2529,15 +2529,20 @@ textarea {
   padding-bottom: calc(120px + var(--safe-bottom));
 }
 
-.expert-toolbar {
+.expert-sticky-switch {
   position: sticky;
   z-index: 35;
   top: calc(var(--topbar-h) + var(--safe-top));
-  padding: 8px 14px 9px;
+  padding: 8px 14px 7px;
   border-bottom: 1px solid rgba(15, 23, 38, 0.05);
   background: rgba(244, 247, 251, 0.93);
   backdrop-filter: blur(22px) saturate(170%);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
+}
+
+.expert-toolbar {
+  padding: 6px 14px 9px;
+  background: rgba(244, 247, 251, 0.93);
 }
 
 .expert-toolbar__row {
@@ -4051,6 +4056,18 @@ textarea {
   padding: 0 6px;
   font-size: 8px;
   line-height: 1;
+}
+
+.booking-doctor__theme-badge {
+  height: 18px;
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #edf7ee;
+  color: #2f7a3d;
+  font-size: 7px;
+  font-weight: 720;
+  line-height: 18px;
 }
 
 .booking-doctor small {
@@ -5620,7 +5637,9 @@ textarea {
   color: #ffd1b6;
 }
 
-.profile-hero__phone strong {
+.profile-hero__phone strong,
+.profile-hero__phone a {
+  text-decoration: none;
   color: #fff;
   font-size: 14px;
   font-weight: 750;
@@ -11522,7 +11541,8 @@ textarea {
   background: rgba(2, 15, 42, 0.38);
 }
 
-.profile-hero__phone strong {
+.profile-hero__phone strong,
+.profile-hero__phone a {
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }

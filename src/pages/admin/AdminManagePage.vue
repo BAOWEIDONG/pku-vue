@@ -46,12 +46,12 @@ const items = computed(() => {
     { label: "时令主题", desc: "配置月份课题与覆盖城市", icon: "sparkles", tone: "amber", to: "/admin/themes" },
     { label: "方案模版", desc: "标准活动方案一键导入", icon: "file", tone: "purple", to: "/admin/templates" },
     { label: "展业海报", desc: "上传本院宣传物料", icon: "image", tone: "orange", to: "/admin/marketing" },
-    { label: "账号管理", desc: session.isSuperadmin ? "分配医院运营账号" : "查看本院运营团队", icon: "user", tone: "blue", to: "/admin/accounts" }
+    { label: "账号管理", desc: "查看本院运营团队", icon: "user", tone: "blue", to: "/admin/accounts" }
   ];
   if (!session.isSuperadmin) return base;
   return [
-    ...base,
-    { label: "医院机构", desc: "维护医院电话与经纬度", icon: "hospital", tone: "green", to: "/admin/hospitals" },
+    ...base.filter((item) => item.to !== "/admin/accounts"),
+    { label: "医院与账号", desc: "维护医院资料并分配运营账号", icon: "hospital", tone: "green", to: "/admin/hospitals" },
     { label: "机构白名单", desc: "配置机构登录手机号", icon: "building", tone: "purple", to: "/admin/institutions" },
     { label: "操作日志", desc: "查看平台操作留痕", icon: "history", tone: "amber", to: "/admin/logs" }
   ];

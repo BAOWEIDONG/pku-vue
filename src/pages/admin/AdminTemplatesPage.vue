@@ -1,5 +1,22 @@
 <template>
   <div class="admin-templates-page">
+    <div v-if="session.isSuperadmin" class="admin-scope">
+      <label><AppIcon name="building" :size="13" /> 医院范围</label>
+      <select :value="hospitalId" @change="onHospitalChange">
+        <option value="" disabled>请选择医院</option>
+        <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
+          {{ item.name }}
+        </option>
+      </select>
+    </div>
+
+    <div v-if="!hospitalId" class="empty-state">
+      <span class="empty-state__icon"><AppIcon name="building" :size="26" /></span>
+      <h3>请选择医院</h3>
+      <p>超级管理员需先选择医院，再维护该院方案模版。</p>
+    </div>
+
+    <template v-else>
     <p class="admin-hint">
       <AppIcon name="clipboard" :size="12" />
       模版保存活动主题、服务类型、课题大纲、流程、项目组与确认说明；具体日期、地点和项目对接人按每场预约自动带入，场地与详细地址由机构填写。
@@ -39,6 +56,7 @@
       <h3>暂未配置方案模版</h3>
       <p>新增后，运营人员在处理预约时可一键导入。</p>
     </div>
+    </template>
 
     <BottomSheet v-model="editorOpen" :title="draft.id ? '编辑方案模版' : '新增方案模版'" eyebrow="院方运营自定义">
       <div class="template-form-note">
@@ -93,6 +111,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { SERVICES } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
+import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { formatDateTime } from "@/utils/date";
@@ -100,15 +119,19 @@ import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 
 const booking = useBookingStore();
+const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
 const services = SERVICES;
 const editorOpen = ref(false);
+const hospitalId = ref(
+  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
+);
 const emptyDraft = () => ({
   id: "",
   name: "",
   serviceType: "讲座",
-  hospitalId: session.isSuperadmin ? "" : session.adminHospitalId,
+  hospitalId: hospitalId.value,
   fields: {
     activityTheme: "",
     outline: "",
@@ -121,9 +144,8 @@ const draft = reactive(emptyDraft());
 const templates = computed(() =>
   booking.planTemplates.filter(
     (item) =>
-      session.isSuperadmin ||
-      !item.hospitalId ||
-      item.hospitalId === session.adminHospitalId
+      item.hospitalId === hospitalId.value ||
+      !item.hospitalId
   )
 );
 
@@ -133,8 +155,19 @@ function preview(value) {
 }
 
 function openNew() {
+  if (!hospitalId.value) {
+    ui.error("请先选择医院。");
+    return;
+  }
   Object.assign(draft, emptyDraft());
   editorOpen.value = true;
+}
+
+function onHospitalChange(event) {
+  hospitalId.value = event.target.value;
+  if (session.isSuperadmin) {
+    catalog.setAdminHospitalScope(hospitalId.value);
+  }
 }
 
 function edit(item) {
@@ -152,9 +185,7 @@ async function save() {
   }
   const result = await booking.savePlanTemplate({
     ...draft,
-    hospitalId: session.isSuperadmin
-      ? draft.hospitalId
-      : session.adminHospitalId
+    hospitalId: hospitalId.value
   });
   if (!result.ok) {
     ui.error(result.message);

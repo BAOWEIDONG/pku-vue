@@ -59,6 +59,7 @@
           <span>履约机构 <em>*</em></span>
           <span class="form-select">
             <select v-model="form.hospitalId" :disabled="!session.isSuperadmin" @change="onHospitalChange">
+              <option value="" disabled>请选择履约机构</option>
               <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
             </select>
             <AppIcon name="chevronDown" :size="14" />
@@ -99,7 +100,10 @@
     </section>
     <section class="form-section-card section-gutter">
       <h2>可履约属地 <em>*</em></h2>
-      <CoveragePicker v-model="form.coverageCities" />
+      <CoveragePicker
+        v-model="form.coverageCities"
+        :default-province="defaultCoverageProvince"
+      />
     </section>
     <section class="form-section-card section-gutter">
       <h2>专业介绍</h2>
@@ -160,9 +164,7 @@ const existing = computed(() =>
 );
 const saving = ref(false);
 const defaultHospitalId = computed(() =>
-  session.isSuperadmin
-    ? catalog.currentHospital?.id || catalog.activeHospitals[0]?.id || ""
-    : session.adminHospitalId
+  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
 );
 const form = reactive({
   id: existing.value?.id || "",
@@ -195,6 +197,9 @@ const avatarPreview = computed(() => {
         : "assets/avatars/doctor-neutral.svg"
   );
 });
+const defaultCoverageProvince = computed(
+  () => catalog.hospitalById(form.hospitalId)?.province || ""
+);
 
 function onHospitalChange() {
   form.leadDays = tierMeta(form.tier).leadDays;

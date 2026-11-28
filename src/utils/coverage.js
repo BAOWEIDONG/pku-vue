@@ -2,6 +2,8 @@ import { TIERS } from "@/constants";
 
 function normalize(value) {
   return String(value || "")
+    .replace(/[（(]\s*全省\s*[）)]/g, "")
+    .replace(/全省/g, "")
     .replace(/[省市区县]/g, "")
     .trim();
 }
@@ -22,10 +24,12 @@ export function cityName(value) {
 }
 
 export function coverageMatches(label, province, city) {
-  const text = String(label || "全国").trim();
+  const raw = String(label || "全国").trim();
+  const text = raw.replace(/[（(]\s*全省\s*[）)]/g, "").trim();
   const p = normalize(province);
   const c = normalize(city);
   if (!text || text === "全国" || text.includes("全国")) return true;
+  if (text === "全省") return true;
   if (text === "北京/京外" || text.includes("京外")) return true;
   if (text === "山东省内、省外") return true;
   if (text === "山东省内") return p === "山东";
@@ -39,10 +43,11 @@ export function coverageMatches(label, province, city) {
   const segments = text.split(/[、,，/]/).map(normalize).filter(Boolean);
   return segments.some(
     (segment) =>
-      p.includes(segment) ||
-      segment.includes(p) ||
-      c.includes(segment) ||
-      segment.includes(c)
+      Boolean(segment) &&
+      ((Boolean(p) && p.includes(segment)) ||
+        (Boolean(p) && segment.includes(p)) ||
+        (Boolean(c) && c.includes(segment)) ||
+        (Boolean(c) && segment.includes(c)))
   );
 }
 

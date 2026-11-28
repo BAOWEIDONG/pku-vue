@@ -25,6 +25,20 @@ export function expertAvatarUrl(expert) {
   return assetUrl(DEFAULT_AVATARS.neutral);
 }
 
+/**
+ * 列表/卡片用的小图。原图用于详情弹层，列表统一走 260px 缩略图，
+ * 避免一次加载几十张 100–340KB 的大图。
+ */
+export function expertThumbUrl(expert) {
+  if (!expert) return assetUrl(DEFAULT_AVATARS.neutral);
+  if (expert.photoCard) return assetUrl(expert.photoCard);
+  const photo = String(expert.photo || "");
+  const matched = photo.match(/assets\/doctors\/([^/]+)\.(?:webp|jpe?g|png)$/i);
+  if (matched) return assetUrl(`assets/doctors/thumbs/${matched[1]}.jpg`);
+  if (expert.photo) return assetUrl(expert.photo);
+  return expertAvatarUrl(expert);
+}
+
 export function expertDetailPhotoUrl(expert) {
   if (expert?.photoDetail) return assetUrl(expert.photoDetail);
   return expertAvatarUrl(expert);

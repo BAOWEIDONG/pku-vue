@@ -904,7 +904,11 @@ export const useBookingStore = defineStore("booking", () => {
         demand.serviceType === "讲座" ? demand.topic : "",
       themeMonth: null,
       status: "pending",
-      projectOwner: demand.operator || null,
+      /**
+       * 提需匹配只代表院方已协调好资源，正式预约仍需医院运营接单。
+       * 接单前不能提前展示项目对接人。
+       */
+      projectOwner: null,
       plan: null,
       clientNote: demand.note || "",
       adminNote: "",

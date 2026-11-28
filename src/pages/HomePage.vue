@@ -14,7 +14,7 @@
       <div class="hero__content">
         <div class="hero-hospital">
           <span class="hero-hospital__pin">
-            <AppIcon name="location" :size="15" />
+            <AppIcon name="hospital" :size="15" />
           </span>
           <span class="hero-hospital__body">
             <span class="hero-hospital__meta">

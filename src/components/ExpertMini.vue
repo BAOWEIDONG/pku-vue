@@ -2,7 +2,7 @@
   <button type="button" class="expert-mini" @click="open">
     <span class="expert-mini__media">
       <img
-        :src="expertAvatarUrl(expert)"
+        :src="expertThumbUrl(expert)"
         :alt="expert.name"
         width="74"
         height="88"
@@ -43,7 +43,7 @@ import { useRouter } from "vue-router";
 import { useCatalogStore } from "@/stores/catalog";
 import { tierMeta } from "@/utils/coverage";
 import {
-  expertAvatarUrl,
+  expertThumbUrl,
   formatMonthDay,
   serviceShortLabel
 } from "@/utils/expert";

@@ -50,6 +50,7 @@
 <script setup>
 import { onBeforeUnmount, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
 
 const props = defineProps({
   modelValue: Boolean,
@@ -66,6 +67,7 @@ let touchStartY = 0;
 let touchDelta = 0;
 let sheetEl = null;
 let draggingBody = false;
+let bodyLocked = false;
 
 function close() {
   emit("update:modelValue", false);
@@ -113,7 +115,10 @@ function onTouchEnd() {
 }
 
 function lockBody(locked) {
-  document.body.classList.toggle("is-locked", locked);
+  if (locked === bodyLocked) return;
+  bodyLocked = locked;
+  if (locked) lockBodyScroll();
+  else unlockBodyScroll();
 }
 
 watch(

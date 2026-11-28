@@ -12,7 +12,7 @@
       </p>
     </header>
 
-    <div class="expert-toolbar">
+    <div class="expert-sticky-switch">
       <div class="expert-toolbar__row">
         <div class="segmented segmented--scope">
           <button
@@ -53,7 +53,9 @@
           <AppIcon name="x" :size="12" />
         </button>
       </div>
+    </div>
 
+    <div class="expert-toolbar">
       <div class="filter-scroll filter-scroll--tier">
         <button
           v-for="item in tierFilters"
@@ -156,6 +158,10 @@
         <AppIcon name="location" :size="11" />
         {{ scopeHint }}
       </p>
+      <p v-if="month && month !== currentMonthValue" class="expert-toolbar__hint is-readonly">
+        <AppIcon name="history" :size="11" />
+        非本月时令主题仅供浏览，可查看专家资料；预约请选择本月主题或使用普通活动预约。
+      </p>
     </div>
 
     <div class="expert-result-meta">
@@ -171,6 +177,7 @@
         :key="expert.id"
         :expert="expert"
         :month="month"
+        :service="service !== 'all' && !month ? service : ''"
       />
     </div>
     <div v-else class="empty-state">
@@ -216,6 +223,7 @@ import { useRoute, useRouter } from "vue-router";
 import { SERVICES, SERVICE_IDS } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import { usePageScroll } from "@/composables/usePageScroll";
+import { currentMonth as getCurrentMonth } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertCard from "@/components/ExpertCard.vue";
 import CityPicker from "@/components/CityPicker.vue";
@@ -244,6 +252,7 @@ const service = ref(
 );
 const month = ref(Number(route.query.month) || 0);
 const dept = ref("all");
+const currentMonthValue = getCurrentMonth();
 const availability = ref(
   route.query.all === "1"
     ? "all"
@@ -281,9 +290,14 @@ const scopeAll = computed(() =>
     availability: "all"
   })
 );
+function isBookable(expert) {
+  return month.value
+    ? catalog.expertHasOpenSlots(expert, month.value)
+    : catalog.expertBookable(expert);
+}
 const experts = computed(() => {
   if (availability.value === "bookable") {
-    return scopeAll.value.filter((expert) => catalog.expertBookable(expert));
+    return scopeAll.value.filter(isBookable);
   }
   if (availability.value === "local") {
     const localIds = new Set(
@@ -291,7 +305,7 @@ const experts = computed(() => {
     );
     return scopeAll.value.filter(
       (expert) =>
-        localIds.has(expert.hospitalId) && catalog.expertBookable(expert)
+        localIds.has(expert.hospitalId) && isBookable(expert)
     );
   }
   return scopeAll.value;
@@ -303,7 +317,7 @@ const countFor = (nextScope, nextAvailability) =>
     availability: "all"
   }).filter((expert) => {
     if (nextAvailability === "all") return true;
-    if (!catalog.expertBookable(expert)) return false;
+    if (!isBookable(expert)) return false;
     if (nextAvailability === "local") {
       const localIds = new Set(
         catalog.hospitalsForCity(catalog.currentCity).map((item) => item.id)
@@ -329,12 +343,42 @@ const serviceFilters = computed(() =>
     }).length
   }))
 );
-const availabilityText =
+const availabilityText = computed(() =>
   availability.value === "bookable"
     ? " · 当前可约"
     : availability.value === "local"
       ? " · 当地医院可约"
-      : "";
+      : ""
+);
+
+function applyRouteQuery(query = {}) {
+  const targetHospitalId = String(query.hospitalId || "");
+  if (
+    targetHospitalId &&
+    catalog.hospitalById(targetHospitalId) &&
+    targetHospitalId !== catalog.currentHospital?.id
+  ) {
+    catalog.selectHospital(targetHospitalId);
+  }
+  const nextMonth = Number(query.month) > 0 ? Number(query.month) : 0;
+  month.value = nextMonth;
+  scope.value = query.scope === "all" ? "all" : "nearby";
+  tier.value = ["elite", "director", "specialist"].includes(String(query.tier))
+    ? String(query.tier)
+    : "all";
+  service.value = nextMonth
+    ? "讲座"
+    : SERVICE_IDS.includes(String(query.service))
+      ? String(query.service)
+      : "all";
+  availability.value =
+    query.all === "1" ? "all" : query.local === "1" ? "local" : "bookable";
+  search.value = String(query.q || "");
+  dept.value = String(query.dept || "all");
+}
+
+watch(() => route.query, applyRouteQuery, { immediate: true, deep: true });
+
 const scopeDescription = computed(() => {
   const region = `${catalog.currentProvince.replace("市", "")}${
     catalog.currentCity !== catalog.currentProvince
@@ -366,12 +410,14 @@ const scopeHint = computed(() => {
 watch(month, (value) => {
   if (value) service.value = "讲座";
 });
-watch([scope, tier, service, month, dept, availability], () => {
+watch([scope, tier, service, month, dept, availability, search], () => {
   const query = { ...route.query };
   query.scope = scope.value === "all" ? "all" : undefined;
   query.tier = tier.value !== "all" ? tier.value : undefined;
   query.service = service.value !== "all" ? service.value : undefined;
   query.month = month.value ? String(month.value) : undefined;
+  query.dept = dept.value !== "all" ? dept.value : undefined;
+  query.q = search.value || undefined;
   query.all = availability.value === "all" ? "1" : undefined;
   query.local = availability.value === "local" ? "1" : undefined;
   Object.keys(query).forEach((key) => {

@@ -3,12 +3,20 @@
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
       <select :value="hospitalId" @change="onHospitalChange">
+        <option value="" disabled>请选择医院</option>
         <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
           {{ item.name }}
         </option>
       </select>
     </div>
 
+    <div v-if="!hospitalId" class="empty-state">
+      <span class="empty-state__icon"><AppIcon name="building" :size="26" /></span>
+      <h3>请选择医院</h3>
+      <p>超级管理员需先选择医院，再配置该院时令主题。</p>
+    </div>
+
+    <template v-else>
     <p class="admin-hint">
       <AppIcon name="leaf" :size="12" />
       {{ hospitalName }} 的 12 个月主题独立生效；机构端仅展示当前城市落在课题履约地内的主题。
@@ -36,6 +44,7 @@
         <AppIcon name="chevronRight" :size="15" />
       </RouterLink>
     </div>
+    </template>
   </div>
 </template>
 
@@ -49,9 +58,7 @@ import AppIcon from "@/components/AppIcon.vue";
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const hospitalId = ref(
-  session.isSuperadmin
-    ? catalog.currentHospital?.id || catalog.activeHospitals[0]?.id || ""
-    : session.adminHospitalId
+  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
 );
 const themes = computed(() => catalog.themesForHospital(hospitalId.value));
 const hospitalName = computed(
@@ -71,9 +78,8 @@ function coverageSummary(theme) {
 
 function onHospitalChange(event) {
   hospitalId.value = event.target.value;
-  catalog.setPreference({
-    hospitalId: hospitalId.value,
-    locationStatus: "manual"
-  });
+  if (session.isSuperadmin) {
+    catalog.setAdminHospitalScope(hospitalId.value);
+  }
 }
 </script>

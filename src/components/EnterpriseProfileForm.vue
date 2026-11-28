@@ -5,10 +5,14 @@
         <span>联系人姓名 <em>*</em></span>
         <input v-model.trim="draft.name" autocomplete="name" placeholder="请输入联系人姓名" />
       </label>
-      <label class="form-field">
-        <span>机构名称 <em>*</em></span>
-        <input v-model.trim="draft.orgName" autocomplete="organization" placeholder="请输入机构全称" />
-      </label>
+      <OrgPicker
+        v-model="draft.orgName"
+        label="机构名称"
+        required
+        placeholder="搜索并选择所属机构"
+        hint="从机构字典中选择，支持名称模糊搜索；未找到请联系平台管理员。"
+        @change="onOrgChange"
+      />
       <label class="form-field">
         <span>机构类型 <em>*</em></span>
         <span class="form-select">
@@ -74,6 +78,8 @@ import { reactive, ref, watch } from "vue";
 import { INSTITUTION_TYPES } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import AppIcon from "./AppIcon.vue";
+import OrgPicker from "./OrgPicker.vue";
+import { useOrganizationStore } from "@/stores/organizations";
 
 const props = defineProps({
   initial: { type: Object, default: () => ({}) },
@@ -82,6 +88,7 @@ const props = defineProps({
 });
 defineEmits(["submit"]);
 const catalog = useCatalogStore();
+const organizations = useOrganizationStore();
 const agree = ref(false);
 const draft = reactive({
   name: "",
@@ -106,4 +113,10 @@ watch(
   },
   { deep: true }
 );
+
+function onOrgChange(name) {
+  const organization = organizations.byName(name);
+  if (!organization) return;
+  if (organization.type) draft.orgType = organization.type;
+}
 </script>

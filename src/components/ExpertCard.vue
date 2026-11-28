@@ -2,7 +2,7 @@
   <button type="button" class="expert-card" @click="open">
     <span class="expert-card__media">
       <img
-        :src="expertAvatarUrl(expert)"
+        :src="expertThumbUrl(expert)"
         :alt="expert.name"
         width="88"
         height="118"
@@ -55,7 +55,7 @@ import { useRouter } from "vue-router";
 import { useCatalogStore } from "@/stores/catalog";
 import { tierMeta } from "@/utils/coverage";
 import {
-  expertAvatarUrl,
+  expertThumbUrl,
   expertSpecialty,
   formatMonthDay,
   serviceShortLabel
@@ -64,7 +64,8 @@ import AppIcon from "./AppIcon.vue";
 
 const props = defineProps({
   expert: { type: Object, required: true },
-  month: { type: Number, default: 0 }
+  month: { type: Number, default: 0 },
+  service: { type: String, default: "" }
 });
 const router = useRouter();
 const catalog = useCatalogStore();
@@ -82,7 +83,10 @@ const shownServices = computed(() =>
 function open() {
   router.push({
     path: `/experts/${props.expert.id}`,
-    query: props.month ? { month: props.month } : {}
+    query: {
+      ...(props.month ? { month: props.month } : {}),
+      ...(props.service ? { service: props.service } : {})
+    }
   });
 }
 </script>

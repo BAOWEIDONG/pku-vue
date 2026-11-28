@@ -13,6 +13,7 @@ export const runtimeConfig = Object.freeze({
     : "cookie",
   timeoutMs: numberEnv(env.VITE_API_TIMEOUT_MS, 15000),
   clientVersion: String(env.VITE_CLIENT_VERSION || "20261127-1"),
+  amapKey: String(env.VITE_AMAP_KEY || "").trim(),
   csrfHeaderName: "X-XSRF-TOKEN",
   csrfCookieName: "XSRF-TOKEN",
   tokenStorageKey: "pku_vue_api_token"

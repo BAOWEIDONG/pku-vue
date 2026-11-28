@@ -3,34 +3,53 @@
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
       <select :value="hospitalId" @change="onHospitalChange">
+        <option value="" disabled>请选择医院</option>
         <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
           {{ item.name }}
         </option>
       </select>
     </div>
 
+    <div v-if="!hospitalId" class="empty-state">
+      <span class="empty-state__icon"><AppIcon name="building" :size="26" /></span>
+      <h3>请选择医院</h3>
+      <p>超级管理员需先选择医院，再维护该院专家的可预约号源。</p>
+    </div>
+
+    <template v-else>
     <div v-if="!experts.length" class="empty-state">
       <span class="empty-state__icon"><AppIcon name="clock" :size="26" /></span>
       <h3>暂无专家</h3>
       <p>请先在“专家”中新增本院专家。</p>
     </div>
-
     <template v-else>
       <section class="slot-doctor-rail">
         <div class="slot-doctor-rail__head">
           <h3><AppIcon name="users" :size="15" /> 专家排班</h3>
           <span>{{ experts.length }} 位专家 · 点击快速切换</span>
         </div>
+        <div class="slot-doctor-search">
+          <AppIcon name="search" :size="14" />
+          <input
+            v-model.trim="doctorSearch"
+            type="search"
+            placeholder="搜索专家姓名或科室"
+            autocomplete="off"
+          />
+          <button v-if="doctorSearch" type="button" aria-label="清空" @click="doctorSearch = ''">
+            <AppIcon name="x" :size="11" />
+          </button>
+        </div>
         <div class="slot-doctor-rail__scroller">
           <button
-            v-for="doctor in experts"
+            v-for="doctor in visibleExperts"
             :key="doctor.id"
             type="button"
             class="slot-doctor-chip"
             :class="{ 'is-active': doctor.id === expertId }"
             @click="expertId = doctor.id"
           >
-            <img :src="expertAvatarUrl(doctor)" :alt="doctor.name" loading="lazy" />
+            <img :src="expertThumbUrl(doctor)" :alt="doctor.name" loading="lazy" />
             <span>
               <strong>{{ doctor.name }}</strong>
               <small>{{ tierTitle(doctor.tier) }} · {{ availableDays(doctor) }} 个可约日</small>
@@ -39,11 +58,12 @@
               <AppIcon :name="doctor.id === expertId ? 'check' : 'chevronRight'" :size="11" />
             </i>
           </button>
+          <p v-if="!visibleExperts.length" class="slot-doctor-rail__empty">没有匹配的专家</p>
         </div>
       </section>
 
       <div v-if="selectedExpert" class="slot-doctor-card">
-        <img :src="expertAvatarUrl(selectedExpert)" :alt="selectedExpert.name" />
+        <img :src="expertThumbUrl(selectedExpert)" :alt="selectedExpert.name" />
         <div>
           <strong>{{ selectedExpert.name }} · {{ tierTitle(selectedExpert.tier) }}</strong>
           <span>
@@ -52,11 +72,6 @@
           </span>
           <small>提前 {{ selectedExpert.leadDays }} 天申请 · 按整天配置，不区分时段</small>
         </div>
-        <select v-model="expertId" aria-label="切换专家">
-          <option v-for="item in experts" :key="item.id" :value="item.id">
-            {{ item.name }} · {{ item.deptTitle }}
-          </option>
-        </select>
       </div>
 
       <section class="batch-card slot-batch-card">
@@ -177,8 +192,9 @@
         <i class="is-lead"></i> 未到预约周期
       </p>
     </template>
+    </template>
 
-    <div class="slot-savebar">
+    <div v-if="hospitalId && experts.length" class="slot-savebar">
       <span>{{ pendingCount ? `${pendingCount} 处修改未保存` : "暂无修改" }}</span>
       <div>
         <button class="btn btn--ghost btn--sm" type="button" :disabled="!pendingCount" @click="resetDraft">
@@ -200,7 +216,7 @@ import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { isoDate } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
-import { expertAvatarUrl } from "@/utils/expert";
+import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
 
 const catalog = useCatalogStore();
@@ -210,11 +226,10 @@ const ui = useUiStore();
 const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
 const today = isoDate(new Date());
 const hospitalId = ref(
-  session.isSuperadmin
-    ? catalog.currentHospital?.id || catalog.activeHospitals[0]?.id || ""
-    : session.adminHospitalId
+  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
 );
 const expertId = ref("");
+const doctorSearch = ref("");
 const month = ref(today.slice(0, 7));
 const drafts = reactive({});
 const batchFrom = ref("");
@@ -235,6 +250,15 @@ const experts = computed(() =>
     })
 );
 const selectedExpert = computed(() => catalog.expertById(expertId.value));
+const visibleExperts = computed(() => {
+  const q = doctorSearch.value.trim().toLowerCase();
+  if (!q) return experts.value;
+  return experts.value.filter((expert) =>
+    `${expert.name} ${expert.dept} ${expert.deptTitle} ${expert.specialty} ${tierTitle(expert.tier)}`
+      .toLowerCase()
+      .includes(q)
+  );
+});
 const monthParts = computed(() => month.value.split("-").map(Number));
 const year = computed(() => monthParts.value[0]);
 const monthNumber = computed(() => monthParts.value[1]);
@@ -352,10 +376,9 @@ function onHospitalChange(event) {
   hospitalId.value = event.target.value;
   expertId.value = "";
   resetDraft();
-  catalog.setPreference({
-    hospitalId: hospitalId.value,
-    locationStatus: "manual"
-  });
+  if (session.isSuperadmin) {
+    catalog.setAdminHospitalScope(hospitalId.value);
+  }
 }
 
 function shiftMonth(delta) {

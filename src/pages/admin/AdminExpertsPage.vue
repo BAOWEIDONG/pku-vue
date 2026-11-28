@@ -3,17 +3,18 @@
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
       <select :value="hospitalId" @change="onHospitalChange">
+        <option value="" disabled>请选择医院</option>
         <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
           {{ item.name }}
         </option>
       </select>
     </div>
 
-    <div class="admin-search">
+    <div v-if="hospitalId" class="admin-search">
       <AppIcon name="search" :size="15" />
       <input v-model.trim="search" type="search" placeholder="搜索姓名、科室或擅长方向" />
     </div>
-    <p class="admin-hint">
+    <p v-if="hospitalId" class="admin-hint">
       <AppIcon name="alert" :size="12" />
       专家字段参考院方整理表：姓名、履约机构、科室/任职、科室方向、服务类型、履约城市、擅长/专业优势、简介/履历、预约时间。表格未提供性别时使用中性医疗头像。
     </p>
@@ -27,7 +28,7 @@
         @click="router.push(`/admin/experts/${item.id}/edit`)"
       >
         <span class="doctor-admin-card__avatar">
-          <img :src="expertAvatarUrl(item)" :alt="item.name" loading="lazy" />
+          <img :src="expertThumbUrl(item)" :alt="item.name" loading="lazy" />
           <i class="tier-dot" :class="`tier-dot--${item.tier}`">
             {{ tierMeta(item.tier).short.slice(0, 2) }}
           </i>
@@ -56,9 +57,11 @@
       </button>
     </div>
     <div v-else class="empty-state">
-      <span class="empty-state__icon"><AppIcon name="experts" :size="26" /></span>
-      <h3>暂无专家</h3>
-      <p>点击右上角新增本院专家。</p>
+      <span class="empty-state__icon">
+        <AppIcon :name="hospitalId ? 'experts' : 'building'" :size="26" />
+      </span>
+      <h3>{{ hospitalId ? "暂无专家" : "请选择医院" }}</h3>
+      <p>{{ hospitalId ? "点击右上角新增本院专家。" : "超级管理员需先选择医院，再查看或维护该院专家。" }}</p>
     </div>
   </div>
 </template>
@@ -69,7 +72,7 @@ import { useRouter } from "vue-router";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { tierMeta } from "@/utils/coverage";
-import { expertAvatarUrl } from "@/utils/expert";
+import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
 
 defineOptions({ name: "AdminExperts" });
@@ -78,9 +81,7 @@ const router = useRouter();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const hospitalId = ref(
-  session.isSuperadmin
-    ? catalog.currentHospital?.id || catalog.activeHospitals[0]?.id || ""
-    : session.adminHospitalId
+  session.isSuperadmin ? catalog.adminScopeHospitalId : session.adminHospitalId
 );
 const search = ref("");
 const experts = computed(() => {
@@ -125,9 +126,8 @@ function themeMonths(item) {
 
 function onHospitalChange(event) {
   hospitalId.value = event.target.value;
-  catalog.setPreference({
-    hospitalId: hospitalId.value,
-    locationStatus: "manual"
-  });
+  if (session.isSuperadmin) {
+    catalog.setAdminHospitalScope(hospitalId.value);
+  }
 }
 </script>

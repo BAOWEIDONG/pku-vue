@@ -1,200 +1,252 @@
 <template>
   <div v-if="appointment" class="screen appointment-detail-screen">
-    <PageHeader
-      title="预约详情"
-      :eyebrow="appointment.code"
-      :subtitle="appointment.hospitalName"
-      fallback="/appointments"
+    <div class="sheet-backdrop" @click="closeDetail"></div>
+    <section
+      class="sheet record-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="预约详情"
+      @touchstart.passive="sheetTouch.onTouchStart"
+      @touchmove="sheetTouch.onTouchMove"
+      @touchend="sheetTouch.onTouchEnd"
     >
-      <template #actions>
-        <span class="status-pill" :class="status.cls">{{ status.label }}</span>
-      </template>
-    </PageHeader>
-
-    <div v-if="appointment.status === 'review'" class="action-banner section-gutter is-review">
-      <span><AppIcon name="info" :size="20" /></span>
-      <div>
-        <strong>方案已更新，等待您确认</strong>
-        <p>请核对活动时间、流程、地点与项目组成员。</p>
-      </div>
-    </div>
-    <div v-else-if="appointment.status === 'revision'" class="action-banner section-gutter is-revision">
-      <span><AppIcon name="clock" :size="20" /></span>
-      <div>
-        <strong>修改申请已提交</strong>
-        <p>医院运营更新方案后会再次通知您确认。</p>
-      </div>
-    </div>
-
-    <section class="appointment-hero section-gutter">
-      <div class="appointment-hero__head">
-        <span>{{ appointment.serviceType }}</span>
-        <em>{{ formatDateZh(appointment.date) }}</em>
-      </div>
-      <h1>{{ appointment.activityTheme }}</h1>
-      <div class="appointment-hero__hospital">
-        <AppIcon name="hospital" :size="17" />
-        <strong>{{ appointment.hospitalName }}</strong>
-      </div>
-      <div class="appointment-hero__expert">
-        <img :src="assetUrl(expert?.photoCard || expert?.avatar)" alt="" />
+      <div class="sheet__grabber"></div>
+      <div class="sheet__bar">
         <div>
-          <span class="tier-tag" :class="`tier-tag--${appointment.tier}`">
-            {{ tierMeta(appointment.tier).short }}
-          </span>
-          <strong>{{ appointment.doctorName }}</strong>
-          <small>{{ expert?.deptTitle || expert?.dept }}</small>
+          <h2>预约详情</h2>
+          <p>{{ appointment.code || appointment.id }}</p>
         </div>
-        <RouterLink :to="`/experts/${appointment.doctorId}`" class="text-link">
-          专家详情
-        </RouterLink>
-      </div>
-    </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title is-row">
-        <span><AppIcon name="user" :size="18" /> 项目对接人</span>
-        <small>{{ appointment.projectOwner ? "已接单" : "接到订单后自动分配" }}</small>
-      </div>
-      <div v-if="appointment.projectOwner" class="owner-card">
-        <span>{{ appointment.projectOwner.name?.slice(-2) }}</span>
-        <div>
-          <strong>{{ appointment.projectOwner.name }}</strong>
-          <p>医院项目负责人</p>
-        </div>
-        <a
-          class="owner-call"
-          :href="`tel:${appointment.projectOwner.phone}`"
-          aria-label="拨打电话"
-        >
-          <AppIcon name="phone" :size="18" />
-          拨打
-        </a>
-      </div>
-      <div v-else class="inline-empty">
-        当前仍在等待医院运营接单。接单后才会显示具体项目对接人，不会在下单时直接派给个人。
-      </div>
-    </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title is-row">
-        <span><AppIcon name="location" :size="18" /> 活动地点</span>
-        <button
-          v-if="canEditAddress"
-          type="button"
-          class="text-link"
-          @click="openAddress"
-        >
-          更新地址
+        <button class="sheet__close" type="button" aria-label="关闭" @click="closeDetail">
+          <AppIcon name="x" :size="15" />
         </button>
       </div>
-      <div class="location-detail">
-        <strong>{{ appointment.province }} {{ appointment.city }}</strong>
-        <p v-if="appointment.venueName" class="location-venue">
-          {{ appointment.venueName }}
-        </p>
-        <p>{{ appointment.address || "活动地址待确认" }}</p>
-      </div>
-      <p class="detail-note">
-        场地可能在接单后才最终确定。您可以随时更新地址；已确认方案在地址变更后需要院方重新确认。
-      </p>
-    </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title">
-        <span><AppIcon name="file" :size="18" /> 活动方案</span>
-      </div>
-      <template v-if="appointment.plan">
-        <dl class="summary-list plan-summary">
-          <div><dt>活动主题</dt><dd>{{ appointment.plan.activityTheme }}</dd></div>
-          <div><dt>活动时间</dt><dd>{{ appointment.plan.time }}</dd></div>
-          <div><dt>场地名称</dt><dd>{{ appointment.venueName || appointment.plan.location || "待确认" }}</dd></div>
-          <div><dt>详细地址</dt><dd>{{ appointment.plan.address || appointment.address }}</dd></div>
-          <div><dt>课题大纲</dt><dd class="is-pre">{{ appointment.plan.outline }}</dd></div>
-          <div><dt>活动流程</dt><dd class="is-pre">{{ appointment.plan.agenda }}</dd></div>
-          <div><dt>项目组成员</dt><dd class="is-pre">{{ appointment.plan.team }}</dd></div>
-          <div v-if="appointment.plan.notes"><dt>院方说明</dt><dd class="is-pre">{{ appointment.plan.notes }}</dd></div>
-        </dl>
-        <div v-if="appointment.plan.attachments?.length" class="attachment-list">
-          <button
-            v-for="file in appointment.plan.attachments"
-            :key="file.key"
-            type="button"
-            class="attachment-item"
-            @click="openFile(file)"
-          >
-            <span><AppIcon name="file" :size="19" /></span>
+      <div class="sheet__body">
+        <div class="record-sheet__body">
+          <div class="record-head">
             <div>
-              <strong>{{ file.name }}</strong>
-              <small>{{ formatFileSize(file.size) }} · {{ /\.pdf$/i.test(file.name) ? "在线查看" : "下载后查看" }}</small>
+              <span class="record-head__tag">
+                {{ appointment.serviceType }} · {{ appointment.hospitalName }}
+              </span>
+              <h1>{{ appointment.activityTheme }}</h1>
+              <p>{{ formatDateZh(appointment.date) }} · {{ appointment.doctorName }}</p>
             </div>
-            <AppIcon name="download" :size="17" />
-          </button>
+            <span class="status-pill" :class="status.cls">{{ status.label }}</span>
+          </div>
+
+          <div v-if="appointment.status === 'cancelled'" class="cancel-banner">
+            <AppIcon name="alert" :size="15" /> 该预约已取消
+          </div>
+          <div v-else class="timeline">
+            <div
+              v-for="(step, index) in timelineSteps"
+              :key="step.title"
+              class="timeline__item"
+              :class="{
+                'is-done': index + 1 < timelineRank,
+                'is-current': index + 1 === timelineRank
+              }"
+            >
+              <span class="timeline__dot">
+                <AppIcon v-if="index + 1 < timelineRank" name="check" :size="10" />
+                <template v-else>{{ index + 1 }}</template>
+              </span>
+              <div>
+                <strong>{{ step.title }}</strong>
+                <small>{{ step.desc }}</small>
+              </div>
+            </div>
+          </div>
+
+          <section class="info-card">
+            <div class="info-row">
+              <span>预约编号</span>
+              <strong>{{ appointment.code || appointment.id }}</strong>
+            </div>
+            <div class="info-row">
+              <span>机构</span>
+              <strong>{{ appointment.orgName }}</strong>
+            </div>
+            <div class="info-row">
+              <span>联系人</span>
+              <strong>
+                {{ appointment.contactName }} ·
+                <a class="tel-link" :href="`tel:${appointment.contactPhone}`">
+                  {{ appointment.contactPhone }}
+                </a>
+              </strong>
+            </div>
+            <div v-if="appointment.email" class="info-row">
+              <span>通知邮箱</span>
+              <strong>{{ appointment.email }}</strong>
+            </div>
+            <div class="info-row">
+              <span>活动地址</span>
+              <strong>{{ addressText }}</strong>
+            </div>
+            <button
+              v-if="canEditAddress"
+              class="location-edit-link"
+              type="button"
+              @click="openAddress"
+            >
+              <AppIcon name="edit" :size="12" /> 修改活动地点
+            </button>
+            <div class="info-row">
+              <span>参与人群</span>
+              <strong>{{ appointment.participants || "待沟通" }} · {{ appointment.estimatedPeople }} 人</strong>
+            </div>
+            <div v-if="appointment.topicTitle" class="info-row">
+              <span>时令课题</span>
+              <strong>{{ appointment.topicTitle }}</strong>
+            </div>
+            <div class="info-row">
+              <span>项目对接人</span>
+              <strong v-if="appointment.projectOwner">
+                {{ appointment.projectOwner.name }} ·
+                <a class="tel-link" :href="`tel:${appointment.projectOwner.phone}`">
+                  {{ appointment.projectOwner.phone }}
+                </a>
+              </strong>
+              <strong v-else class="is-muted">等待院方接单后显示</strong>
+            </div>
+            <div v-if="appointment.clientNote" class="info-row info-row--block">
+              <span>活动备注</span>
+              <strong>{{ appointment.clientNote }}</strong>
+            </div>
+          </section>
+
+          <section v-if="appointment.plan" class="plan-card">
+            <div class="plan-card__head">
+              <h3><AppIcon name="clipboard" :size="15" /> 院方活动方案</h3>
+              <span>{{ formatDateTime(appointment.plan.updatedAt) }} 更新</span>
+            </div>
+            <div class="plan-row">
+              <span>活动主题</span>
+              <strong>{{ appointment.plan.activityTheme || appointment.activityTheme }}</strong>
+            </div>
+            <div class="plan-row">
+              <span>出讲专家</span>
+              <strong>{{ appointment.doctorName }}</strong>
+            </div>
+            <div class="plan-row">
+              <span>服务类型</span>
+              <strong>{{ appointment.serviceType }}</strong>
+            </div>
+            <div class="plan-row">
+              <span>活动时间</span>
+              <strong>{{ formatDateZh(appointment.date) }} · {{ appointment.plan.time || "全天" }}</strong>
+            </div>
+            <div class="plan-row">
+              <span>活动地点</span>
+              <strong>{{ addressText }}</strong>
+            </div>
+            <div v-if="appointment.plan.outline" class="plan-block">
+              <span>课题大纲</span>
+              <p>{{ appointment.plan.outline }}</p>
+            </div>
+            <div v-if="appointment.plan.agenda" class="plan-block">
+              <span>活动流程</span>
+              <p>{{ appointment.plan.agenda }}</p>
+            </div>
+            <div v-if="appointment.plan.team" class="plan-block">
+              <span>项目组成员</span>
+              <p>{{ appointment.plan.team }}</p>
+            </div>
+            <div v-if="appointment.plan.notes" class="plan-block">
+              <span>院方说明</span>
+              <p>{{ appointment.plan.notes }}</p>
+            </div>
+            <div v-if="appointment.plan.attachments?.length" class="attachment-list">
+              <button
+                v-for="file in appointment.plan.attachments"
+                :key="file.key"
+                type="button"
+                class="attachment-item"
+                @click="openFile(file)"
+              >
+                <span><AppIcon name="file" :size="19" /></span>
+                <div>
+                  <strong>{{ file.name }}</strong>
+                  <small>
+                    {{ formatFileSize(file.size) }} ·
+                    {{ /\.pdf$/i.test(file.name) ? "在线查看" : "下载后查看" }}
+                  </small>
+                </div>
+                <AppIcon name="download" :size="17" />
+              </button>
+            </div>
+          </section>
+          <section v-else class="plan-card plan-card--empty">
+            <h3><AppIcon name="clipboard" :size="15" /> 活动方案</h3>
+            <p>
+              {{ appointment.projectOwner
+                ? "院方已接单，正在填写活动主题、时间、地点、课题大纲与项目组成员。"
+                : "院方接单后，将在这里填写完整活动方案并提交给机构确认。" }}
+            </p>
+          </section>
+
+          <template v-if="appointment.status === 'review'">
+            <div class="review-actions">
+              <button type="button" class="btn btn--ghost" @click="revisionOpen = true">
+                提出修改
+              </button>
+              <button type="button" class="btn btn--primary" @click="confirmPlan">
+                确认最终预约
+              </button>
+            </div>
+          </template>
+          <template v-else-if="appointment.status === 'confirmed'">
+            <div class="confirmed-banner">
+              <AppIcon name="checkCircle" :size="18" />
+              <div>
+                <strong>预约已确认</strong>
+                <p>院方将按最终方案执行，如需协调请联系项目对接人。</p>
+              </div>
+            </div>
+            <div class="appointment-change-policy">
+              <span>
+                <AppIcon name="shield" :size="13" />
+                剩余 {{ Math.max(0, daysLeft) }} 天 · 取消需提前
+                {{ tierMeta(appointment.tier).cancelDays }} 天
+              </span>
+              <div>
+                <button type="button" class="btn btn--ghost btn--sm" @click="revisionOpen = true">
+                  申请修改
+                </button>
+                <button type="button" class="btn btn--danger-soft btn--sm" @click="openCancel">
+                  取消预约
+                </button>
+              </div>
+            </div>
+          </template>
+          <template v-else-if="['pending', 'planning', 'revision'].includes(appointment.status)">
+            <p v-if="cancelRuleHint" class="policy-lock-note">
+              <AppIcon name="clock" :size="12" /> {{ cancelRuleHint }}
+            </p>
+            <button
+              class="text-link text-link--danger record-cancel"
+              type="button"
+              @click="openCancel"
+            >
+              取消本次预约
+            </button>
+          </template>
         </div>
-        <p class="plan-updated">方案更新时间：{{ formatDateTime(appointment.plan.updatedAt) }}</p>
-      </template>
-      <div v-else class="inline-empty">
-        院方接单后会在此完善活动主题、时间、地点、课题大纲与项目组成员，并发送给您确认。
+      </div>
+      <div class="sheet__footer">
+        <a
+          v-if="appointment.projectOwner"
+          class="btn btn--ghost"
+          :href="`tel:${appointment.projectOwner.phone}`"
+        >
+          <AppIcon name="phone" :size="15" /> 联系项目对接人
+        </a>
+        <button v-else class="btn btn--ghost" type="button" @click="closeDetail">
+          返回
+        </button>
+        <button class="btn btn--primary" type="button" @click="closeDetail">关闭</button>
       </div>
     </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title">
-        <span><AppIcon name="info" :size="18" /> 预约信息</span>
-      </div>
-      <dl class="summary-list">
-        <div><dt>服务类型</dt><dd>{{ appointment.serviceType }}</dd></div>
-        <div><dt>参与人群</dt><dd>{{ appointment.participants }}</dd></div>
-        <div><dt>预计人数</dt><dd>{{ appointment.estimatedPeople }} 人</dd></div>
-        <div v-if="appointment.topicTitle"><dt>时令课题</dt><dd>{{ appointment.topicTitle }}</dd></div>
-        <div>
-          <dt>机构联系人</dt>
-          <dd>{{ appointment.contactName }} · <a class="tel-link" :href="`tel:${appointment.contactPhone}`">{{ appointment.contactPhone }}</a></dd>
-        </div>
-        <div v-if="appointment.clientNote"><dt>补充说明</dt><dd class="is-pre">{{ appointment.clientNote }}</dd></div>
-      </dl>
-    </section>
-
-    <section class="detail-card section-gutter">
-      <div class="detail-card__title">
-        <span><AppIcon name="history" :size="18" /> 项目记录</span>
-      </div>
-      <div class="timeline">
-        <div v-for="(item, index) in appointment.history" :key="`${item.at}-${index}`">
-          <i></i>
-          <span>
-            <strong>{{ item.action }}</strong>
-            <p>{{ item.detail }}</p>
-            <small>{{ item.actor }} · {{ formatDateTime(item.at) }}</small>
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <div class="detail-actions section-gutter">
-      <template v-if="appointment.status === 'review'">
-        <button type="button" class="btn btn--ghost" @click="revisionOpen = true">
-          申请修改
-        </button>
-        <button type="button" class="btn btn--primary" @click="confirmPlan">
-          确认方案
-        </button>
-      </template>
-      <template v-else-if="appointment.status === 'confirmed'">
-        <button type="button" class="btn btn--ghost" @click="revisionOpen = true">
-          申请修改
-        </button>
-        <button type="button" class="btn btn--danger-soft" @click="cancelOpen = true">
-          取消预约
-        </button>
-      </template>
-      <template v-else-if="['pending', 'planning', 'revision'].includes(appointment.status)">
-        <button type="button" class="btn btn--danger-soft btn--block" @click="openCancel">
-          取消预约
-        </button>
-      </template>
-      <p v-if="cancelRuleHint" class="cancel-rule">{{ cancelRuleHint }}</p>
-    </div>
 
     <BottomSheet v-model="revisionOpen" title="申请修改方案" eyebrow="院方将收到修改需求">
       <label class="form-field">
@@ -274,9 +326,8 @@ import { getChinaCities } from "@/data/bootstrap";
 import { openAttachment } from "@/services/attachments";
 import { formatFileSize } from "@/services/attachments";
 import { useBookingStore } from "@/stores/booking";
-import { useCatalogStore } from "@/stores/catalog";
 import { useUiStore } from "@/stores/ui";
-import { assetUrl } from "@/utils/assets";
+import { useSheetDrag } from "@/composables/useSheetDrag";
 import {
   daysBetween,
   formatDateZh,
@@ -285,13 +336,11 @@ import {
 } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 
 const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
-const catalog = useCatalogStore();
 const ui = useUiStore();
 const revisionOpen = ref(false);
 const cancelOpen = ref(false);
@@ -303,14 +352,62 @@ const provinces = Object.keys(cityData);
 const appointment = computed(() =>
   booking.appointmentById(String(route.params.id))
 );
-const expert = computed(() =>
-  appointment.value ? catalog.expertById(appointment.value.doctorId) : null
-);
 const status = computed(
   () =>
     APPOINTMENT_STATUS[appointment.value?.status] ||
     APPOINTMENT_STATUS.pending
 );
+const timelineRank = computed(
+  () =>
+    ({
+      pending: 1,
+      planning: 3,
+      review: 4,
+      revision: 4,
+      confirmed: 5,
+      completed: 6,
+      cancelled: 0
+    })[appointment.value?.status] || 1
+);
+const timelineSteps = computed(() => {
+  const item = appointment.value;
+  if (!item) return [];
+  return [
+    { title: "提交预约", desc: "已提交活动需求" },
+    {
+      title: "院方接单",
+      desc: item.projectOwner
+        ? `${item.projectOwner.name} 已接单`
+        : "等待医院运营接单"
+    },
+    {
+      title: "院方方案",
+      desc: item.plan ? "院方已填写活动方案" : "等待院方填写"
+    },
+    {
+      title: "机构确认",
+      desc: ["confirmed", "completed"].includes(item.status)
+        ? "已确认最终预约"
+        : "待机构确认"
+    },
+    {
+      title: "活动完成",
+      desc: item.status === "completed" ? "活动已归档" : "待活动执行"
+    }
+  ];
+});
+const addressText = computed(() => {
+  const item = appointment.value;
+  if (!item) return "";
+  return [
+    item.province,
+    item.city,
+    item.venueName,
+    item.address
+  ]
+    .filter(Boolean)
+    .join(" · ");
+});
 const daysLeft = computed(() =>
   appointment.value
     ? daysBetween(startOfDay(), appointment.value.date)
@@ -339,6 +436,12 @@ const addressDraft = reactive({
   address: ""
 });
 const cities = computed(() => cityData[addressDraft.province] || []);
+
+function closeDetail() {
+  if (window.history.state?.back) router.back();
+  else router.replace("/appointments");
+}
+const sheetTouch = useSheetDrag(closeDetail);
 
 function openAddress() {
   addressDraft.province = appointment.value.province;

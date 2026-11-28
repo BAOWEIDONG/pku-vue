@@ -2,17 +2,19 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
-import { ensureSeedData } from "./data/bootstrap";
+import { ensureDemoRecords, ensureSeedData } from "./data/bootstrap";
 import { useSessionStore } from "./stores/session";
 import { useCatalogStore } from "./stores/catalog";
 import { useBookingStore } from "./stores/booking";
 import { isApiMode } from "./config/runtime";
 import { onUnauthorized } from "./services/http";
-import { warmRoutes } from "./router/prefetch";
 import "./assets/legacy-ui.css";
 import "./assets/app.css";
 
-if (!isApiMode()) ensureSeedData();
+if (!isApiMode()) {
+  ensureSeedData();
+  ensureDemoRecords();
+}
 
 const app = createApp(App);
 const pinia = createPinia();
@@ -36,7 +38,6 @@ async function bootstrap() {
   if (!isApiMode()) {
     session.hydrate();
     app.mount("#app");
-    warmRoutes();
     return;
   }
   try {
@@ -51,7 +52,6 @@ async function bootstrap() {
     console.error("初始化接口数据失败", error);
   }
   app.mount("#app");
-  warmRoutes();
 }
 
 bootstrap();

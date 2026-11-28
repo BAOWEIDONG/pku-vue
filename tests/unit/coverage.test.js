@@ -16,6 +16,11 @@ describe("coverage matching", () => {
   it("keeps province-specific coverage scoped", () => {
     expect(coverageMatches("山东省内", "山东省", "淄博市")).toBe(true);
     expect(coverageMatches("山东省内", "江苏省", "南京市")).toBe(false);
+    expect(coverageMatches("山东省", "山东省", "青岛市")).toBe(true);
+    expect(coverageMatches("山东省（全省）", "山东省", "济南市")).toBe(true);
+    expect(coverageMatches("山东省（全省）", "江苏省", "南京市")).toBe(false);
+    expect(coverageMatches("广东省", "广东省", "深圳市")).toBe(true);
+    expect(coverageMatches("广东省", "广西壮族自治区", "南宁市")).toBe(false);
     expect(coverageMatches("深圳", "广东省", "深圳市")).toBe(true);
     expect(coverageMatches("深圳", "广东省", "广州市")).toBe(false);
   });

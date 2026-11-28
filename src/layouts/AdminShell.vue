@@ -40,7 +40,7 @@
           <p>{{ pageMeta.subtitle }}</p>
         </div>
         <button
-          v-if="route.name === 'AdminExperts'"
+          v-if="route.name === 'AdminExperts' && canCreateForHospital"
           class="btn btn--primary btn--sm"
           type="button"
           @click="router.push('/admin/experts/new')"
@@ -49,7 +49,7 @@
           新增专家
         </button>
         <button
-          v-else-if="route.name === 'AdminTemplates'"
+          v-else-if="route.name === 'AdminTemplates' && canCreateForHospital"
           class="btn btn--primary btn--sm"
           type="button"
           @click="openTemplateAdd"
@@ -104,7 +104,6 @@
         </KeepAlive>
       </RouterView>
     </main>
-    <div v-if="routeLoading" class="route-progress" aria-hidden="true"><i></i></div>
   </div>
 </template>
 
@@ -116,7 +115,6 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useEdgeSwipeBack } from "@/composables/useEdgeSwipeBack";
-import { routeLoading } from "@/composables/useNavigationProgress";
 import { logoUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -181,8 +179,23 @@ const hospitalLabel = computed(
     (session.isSuperadmin ? "全部医院" : "未绑定医院")
 );
 const showChrome = computed(() => CHROME_ROUTES.has(String(route.name || "")));
+const canCreateForHospital = computed(
+  () => !session.isSuperadmin || Boolean(catalog.adminScopeHospitalId)
+);
 const pageMeta = computed(() => {
   const base = PAGE_META[route.name] || PAGE_META.AdminAppointments;
+  const hospitalRequiredPages = new Set([
+    "AdminSlots",
+    "AdminExperts",
+    "AdminThemes",
+    "AdminTemplates"
+  ]);
+  const scopeBadge =
+    session.isSuperadmin &&
+    hospitalRequiredPages.has(String(route.name || "")) &&
+    !catalog.adminScopeHospitalId
+      ? "未选择医院"
+      : hospitalLabel.value;
   if (route.name === "AdminDemands") {
     return {
       ...base,
@@ -201,11 +214,16 @@ const pageMeta = computed(() => {
       badge: `最近 ${booking.operationLogs.length} 条`
     };
   }
-  return { ...base, badge: hospitalLabel.value };
+  return { ...base, badge: scopeBadge };
 });
 
 const tabs = computed(() => {
-  const pendingOrders = booking.adminAppointments({ status: "pending" }).length;
+  const pendingOrders = booking
+    .adminAppointments()
+    .filter(
+      (item) =>
+        !["confirmed", "completed", "cancelled"].includes(item.status)
+    ).length;
   const pendingDemands = booking.adminDemands({ status: "pending" }).length;
   const list = [
     {

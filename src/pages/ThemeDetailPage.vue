@@ -20,7 +20,7 @@
           <div class="theme-hero__top-actions">
             <em v-if="!isActionable" class="theme-readonly-badge">
               <AppIcon name="history" :size="11" />
-              往期主题 · 仅供浏览
+              非本月主题 · 仅供浏览
             </em>
             <button type="button" aria-label="关闭" @click="goBack">
               <AppIcon name="x" :size="15" />
@@ -82,7 +82,7 @@
             <div class="theme-section__head">
               <div>
                 <small>Lecture topics</small>
-                <h3>{{ isCurrentMonth ? "本月推荐讲座" : "往期讲座课题" }}</h3>
+                <h3>{{ isCurrentMonth ? "本月推荐讲座" : "非本月讲座课题" }}</h3>
               </div>
               <span>{{ isActionable ? "点选后统一预约" : "仅作浏览，不可预约" }}</span>
             </div>
@@ -146,7 +146,7 @@
                 type="button"
                 @click="openDoctor(expert)"
               >
-                <img :src="expertAvatarUrl(expert)" :alt="expert.name" loading="lazy" decoding="async" />
+                <img :src="expertThumbUrl(expert)" :alt="expert.name" loading="lazy" decoding="async" />
                 <strong>{{ expert.name }}</strong>
                 <small>{{ expert.dept }} · {{ expert.deptTitle }}</small>
               </button>
@@ -181,7 +181,7 @@
         <span v-if="!isActionable" class="theme-sheet__readonly-note">
           <AppIcon name="history" :size="15" />
           <span>
-            <strong>往期主题仅供浏览</strong>
+            <strong>非本月主题仅供浏览</strong>
             <small>预约请选择 {{ currentMonthValue }} 月时令主题</small>
           </span>
         </span>
@@ -224,7 +224,7 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useCatalogStore } from "@/stores/catalog";
 import { assetUrl } from "@/utils/assets";
-import { expertAvatarUrl, formatMonthDay } from "@/utils/expert";
+import { expertThumbUrl, formatMonthDay } from "@/utils/expert";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -371,7 +371,8 @@ function filterExperts() {
     path: "/experts",
     query: {
       month: month.value,
-      hospitalId: hospitalId.value
+      hospitalId: hospitalId.value,
+      all: "1"
     }
   });
 }

@@ -5,7 +5,7 @@
         <AppIcon name="building" :size="13" />
         医院范围
       </label>
-      <select :value="catalog.preferences.hospitalId" @change="pickHospital">
+      <select :value="catalog.adminScopeHospitalId" @change="pickHospital">
         <option value="">全部医院</option>
         <option
           v-for="hospital in catalog.activeHospitals"
@@ -134,7 +134,12 @@ const filters = [
   { id: "completed", label: "已完成" }
 ];
 
-const allForScope = computed(() => booking.adminAppointments());
+const allForScope = computed(() => {
+  const list = booking.adminAppointments();
+  const scopeId = catalog.adminScopeHospitalId;
+  if (!scopeId) return list;
+  return list.filter((item) => item.hospitalId === scopeId);
+});
 
 const scoped = computed(() =>
   allForScope.value.filter((item) => {
@@ -173,10 +178,7 @@ const appointments = computed(() => {
 });
 
 function pickHospital(event) {
-  catalog.setPreference({
-    hospitalId: event.target.value,
-    locationStatus: "manual"
-  });
+  catalog.setAdminHospitalScope(event.target.value);
 }
 
 watch([status, onlyMine], () => {

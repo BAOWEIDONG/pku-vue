@@ -6,7 +6,8 @@ import chinaCitiesRaw from "./china-cities.json";
 import {
   DEFAULT_ADMIN_ACCOUNTS,
   DEFAULT_INSTITUTION_ACCOUNTS,
-  DEFAULT_PLAN_TEMPLATE,
+  DEFAULT_ORGANIZATIONS,
+  DEFAULT_PLAN_TEMPLATES,
   DEMO_PROFILE,
   POSTER_SEEDS,
   SEASON_IMAGES,
@@ -327,7 +328,7 @@ export function buildSeedState() {
   const appointments = [
     {
       id: "BD-DEMO-01",
-      code: "PKU-DEMO-01",
+      code: "BD-DEMO-01",
       userId: DEMO_PROFILE.phone,
       orgName: DEMO_PROFILE.orgName,
       contactName: DEMO_PROFILE.name,
@@ -369,7 +370,7 @@ export function buildSeedState() {
     },
     {
       id: "BD-DEMO-02",
-      code: "PKU-DEMO-02",
+      code: "BD-DEMO-02",
       userId: DEMO_PROFILE.phone,
       orgName: DEMO_PROFILE.orgName,
       contactName: DEMO_PROFILE.name,
@@ -426,6 +427,120 @@ export function buildSeedState() {
           actor: "周老师",
           action: "接单并提交方案",
           detail: "项目负责人已完善活动方案并发起确认。"
+        }
+      ]
+    },
+    {
+      id: "BD-DEMO-03",
+      code: "BD-DEMO-03",
+      userId: DEMO_PROFILE.phone,
+      orgName: DEMO_PROFILE.orgName,
+      contactName: DEMO_PROFILE.name,
+      contactPhone: DEMO_PROFILE.contactPhone,
+      email: DEMO_PROFILE.email,
+      serviceType: "健康咨询",
+      hospitalId: "pkuih",
+      hospitalName: "北京大学国际医院",
+      doctorId: pkuDirector?.id || pkuSpecialist?.id || "",
+      doctorName: pkuDirector?.name || pkuSpecialist?.name || "",
+      tier: pkuDirector?.tier || "director",
+      date: pkuDirector ? availableDateFor(slots, pkuDirector, 8) : demoDate,
+      activityTheme: "企业员工代谢健康与体重管理咨询",
+      participants: "全体职工",
+      estimatedPeople: 120,
+      province: "北京市",
+      city: "北京市",
+      venueName: "B1 员工活动中心",
+      address: "北京市朝阳区望京 SOHO T1",
+      status: "confirmed",
+      projectOwner: {
+        username: "pkuih",
+        name: "周老师",
+        phone: "13800001111"
+      },
+      plan: {
+        activityTheme: "企业员工代谢健康与体重管理咨询",
+        time: "全天",
+        location: "B1 员工活动中心",
+        address: "北京市朝阳区望京 SOHO T1",
+        outline: "血压、体脂与腰围测量；代谢风险分层；个体化饮食与运动建议。",
+        agenda:
+          "09:00-09:20 场地准备\n09:20-11:30 分组健康咨询\n13:30-16:30 分组健康咨询\n16:30-17:00 汇总答疑",
+        team: "周老师（项目负责人）、张老师（现场执行）",
+        notes: "已确认场地与设备。",
+        attachments: [],
+        updatedAt: now
+      },
+      clientNote: "需要分时段到场，现场提供血压与体脂测量。",
+      adminNote: "",
+      internalNote: "已确认场地与设备。",
+      source: "client",
+      createdAt: now,
+      updatedAt: now,
+      confirmedAt: now,
+      history: [
+        {
+          at: now,
+          actor: DEMO_PROFILE.name,
+          action: "提交预约",
+          detail: "机构已提交活动需求。"
+        },
+        {
+          at: now,
+          actor: "周老师",
+          action: "确认方案",
+          detail: "机构已确认最终活动方案。"
+        }
+      ]
+    },
+    {
+      id: "BD-DEMO-04",
+      code: "BD-DEMO-04",
+      userId: DEMO_PROFILE.phone,
+      orgName: DEMO_PROFILE.orgName,
+      contactName: DEMO_PROFILE.name,
+      contactPhone: DEMO_PROFILE.contactPhone,
+      email: DEMO_PROFILE.email,
+      serviceType: "讲座",
+      hospitalId: "pkuih",
+      hospitalName: "北京大学国际医院",
+      doctorId: pkuSpecialist?.id || "",
+      doctorName: pkuSpecialist?.name || "",
+      tier: pkuSpecialist?.tier || "specialist",
+      date: pkuSpecialist ? availableDateFor(slots, pkuSpecialist, 10) : demoDate,
+      activityTheme: "高压职场人群的睡眠与精力管理",
+      participants: "核心业务团队",
+      estimatedPeople: 70,
+      province: "北京市",
+      city: "北京市",
+      venueName: "12 层客户活动厅",
+      address: "北京市朝阳区望京国际商务区 A 座",
+      status: "planning",
+      projectOwner: {
+        username: "pkuih",
+        name: "周老师",
+        phone: "13800001111"
+      },
+      plan: null,
+      clientNote: "希望加入现场互动答疑，活动对象以业务骨干为主。",
+      adminNote: "",
+      internalNote: "已接单，等待与机构确认最终课题和现场流程。",
+      source: "client",
+      createdAt: now,
+      updatedAt: now,
+      acceptedAt: now,
+      history: [
+        {
+          at: now,
+          actor: DEMO_PROFILE.name,
+          action: "提交预约",
+          detail: "机构已提交活动需求。"
+        },
+        {
+          at: now,
+          actor: "周老师",
+          action: "接单",
+          detail: "周老师已接单，成为本项目对接人。"
         }
       ]
     }
@@ -490,6 +605,66 @@ export function buildSeedState() {
       contactNote: "已电话沟通，正在协调专家资源。",
       createdAt: now,
       updatedAt: now
+    },
+    {
+      id: "XQ-DEMO-01",
+      code: "XQ-DEMO-01",
+      userId: DEMO_PROFILE.phone,
+      orgName: DEMO_PROFILE.orgName,
+      contactName: DEMO_PROFILE.name,
+      contactPhone: DEMO_PROFILE.contactPhone,
+      email: DEMO_PROFILE.email,
+      targetType: "hospital",
+      targetHospitalId: "pkuih",
+      targetHospitalName: "北京大学国际医院",
+      serviceType: "健康咨询",
+      province: "北京市",
+      city: "北京市",
+      preferredMonth: null,
+      preferredDate: isoDate(addDays(startOfDay(), 20)),
+      participants: "一线员工与司机班组",
+      estimatedPeople: 120,
+      topic: "企业园区颈肩腰腿痛健康咨询",
+      note: "希望安排康复或骨科方向医生，现场可分两组咨询。",
+      status: "pending",
+      matched: null,
+      convertedAppointmentId: "",
+      contactNote: "",
+      createdAt: now,
+      updatedAt: now
+    },
+    {
+      id: "XQ-DEMO-02",
+      code: "XQ-DEMO-02",
+      userId: DEMO_PROFILE.phone,
+      orgName: DEMO_PROFILE.orgName,
+      contactName: DEMO_PROFILE.name,
+      contactPhone: DEMO_PROFILE.contactPhone,
+      email: DEMO_PROFILE.email,
+      targetType: "hospital",
+      targetHospitalId: "pkuih",
+      targetHospitalName: "北京大学国际医院",
+      serviceType: "1V1报告解读",
+      province: "北京市",
+      city: "北京市",
+      preferredMonth: null,
+      preferredDate: isoDate(addDays(startOfDay(), 26)),
+      participants: "管理层 12 人",
+      estimatedPeople: 12,
+      topic: "管理层一对一健康咨询",
+      note: "希望安排全科或心血管方向专家。",
+      status: "contacted",
+      matched: null,
+      convertedAppointmentId: "",
+      contactNote: "已电话沟通，建议采用全科 + 心血管方向专家分组咨询。",
+      operator: {
+        username: "pkuih",
+        name: "周老师",
+        phone: "13800001111"
+      },
+      contactedAt: now,
+      createdAt: now,
+      updatedAt: now
     }
   ];
 
@@ -504,7 +679,11 @@ export function buildSeedState() {
     appointments,
     demands,
     adminAccounts: DEFAULT_ADMIN_ACCOUNTS.map((item) => ({ ...item })),
-    planTemplates: [{ ...DEFAULT_PLAN_TEMPLATE, fields: { ...DEFAULT_PLAN_TEMPLATE.fields } }],
+    organizations: DEFAULT_ORGANIZATIONS.map((item) => ({ ...item })),
+    planTemplates: DEFAULT_PLAN_TEMPLATES.map((item) => ({
+      ...item,
+      fields: { ...item.fields }
+    })),
     posters: POSTER_SEEDS.map((item) => ({ ...item })),
     pushCopies: [],
     operationLogs: [

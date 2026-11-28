@@ -149,10 +149,14 @@ const tools = computed(() => {
     { label: "时令主题", desc: "按月绑定课题与专家", icon: "sparkles", tone: "amber", to: "/admin/themes" },
     { label: "方案模版", desc: "一键导入标准内容", icon: "file", tone: "purple", to: "/admin/templates" },
     { label: "提需池", desc: pendingDemands.value ? `${pendingDemands.value} 条待联系` : "暂无待联系", icon: "briefcase", tone: "orange", to: "/admin/demands" },
-    { label: "账号管理", desc: session.isSuperadmin ? "分配医院运营账号" : "查看本院运营账号", icon: "user", tone: "blue", to: "/admin/accounts" }
+    {
+      label: session.isSuperadmin ? "医院与账号" : "本院团队",
+      desc: session.isSuperadmin ? "维护医院资料并分配运营账号" : "查看本院运营账号",
+      icon: session.isSuperadmin ? "hospital" : "user",
+      tone: "blue",
+      to: session.isSuperadmin ? "/admin/hospitals" : "/admin/accounts"
+    }
   ];
-  return session.isSuperadmin
-    ? items
-    : items.filter((item) => item.to !== "/admin/accounts");
+  return items;
 });
 </script>

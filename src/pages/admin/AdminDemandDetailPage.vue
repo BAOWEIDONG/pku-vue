@@ -78,18 +78,13 @@
             <AppIcon name="chevronDown" :size="15" />
           </span>
         </label>
-        <label class="form-field">
-          <span>匹配专家 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="matchDraft.doctorId">
-              <option value="" disabled>请选择可提供该服务的专家</option>
-              <option v-for="item in doctorOptions" :key="item.id" :value="item.id">
-                {{ item.name }} · {{ tierMeta(item.tier).short }} · {{ item.deptTitle }}
-              </option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
-        </label>
+        <ExpertSelect
+          v-model="matchDraft.doctorId"
+          :experts="doctorOptions"
+          label="匹配专家"
+          required
+          placeholder="搜索可提供该服务的专家"
+        />
         <label class="form-field">
           <span>协调日期 <em>*</em></span>
           <input v-model="matchDraft.date" type="date" :min="today" />
@@ -136,10 +131,11 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useUiStore } from "@/stores/ui";
 import { formatDateZh, isoDate } from "@/utils/date";
-import { tierMeta, supportsService } from "@/utils/coverage";
+import { supportsService } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import ExpertSelect from "@/components/ExpertSelect.vue";
 
 const route = useRoute();
 const router = useRouter();

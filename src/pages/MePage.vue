@@ -48,7 +48,9 @@
       </div>
       <div class="profile-hero__phone">
         <AppIcon name="phone" :size="15" />
-        <strong>{{ user.contactPhone || user.phone }}</strong>
+        <a :href="`tel:${user.contactPhone || user.phone || ''}`">
+          {{ user.contactPhone || user.phone }}
+        </a>
         <span>联系手机</span>
       </div>
     </section>

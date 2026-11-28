@@ -192,10 +192,13 @@ function resolveImage(value) {
 
 function posterDesc(item) {
   const map = {
-    "poster-lecture": "从员工健康素养、组织活力到雇主品牌与客户连接，说明企业健康活动价值。",
-    "poster-premium": "突出临床专家阵容、重点学科覆盖与分层匹配能力。",
-    "poster-care": "面向保险高客沙龙与客户答谢会，强调名医面对面与专属策划。",
-    "poster-brand": "以医院品牌、名医团队与三级专家资源为核心，适合活动预热和朋友圈传播。"
+    "poster-brand":
+      "以医院品牌、名医团队与三级专家资源为核心，适合活动预热和朋友圈传播。",
+    "poster-lecture": "突出临床专家阵容、重点学科覆盖与分层匹配能力。",
+    "poster-premium":
+      "面向保险高客沙龙与客户答谢会，强调名医面对面与专属策划。",
+    "poster-care":
+      "从员工健康素养、组织活力到雇主品牌与客户连接，说明企业健康活动价值。"
   };
   return item.desc || map[item.id] || "院方统一制作的展业海报，适合活动邀约与朋友圈传播。";
 }

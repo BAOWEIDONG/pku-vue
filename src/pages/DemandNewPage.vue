@@ -162,7 +162,7 @@
 
 <script setup>
 import { computed, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { SERVICES } from "@/constants";
 import { getChinaCities } from "@/data/bootstrap";
 import { useBookingStore } from "@/stores/booking";
@@ -172,19 +172,35 @@ import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
 const router = useRouter();
+const route = useRoute();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const ui = useUiStore();
 const submitting = ref(false);
 const cityData = getChinaCities();
 const provinces = Object.keys(cityData);
+const queryHospitalId = String(route.query.hospitalId || "");
+const queryHospital = catalog.hospitalById(queryHospitalId);
+const queryService = String(route.query.service || "");
+const queryProvince = String(route.query.province || "");
+const queryCity = String(route.query.city || "");
+const initialProvince = normalizeProvince(
+  queryProvince || queryHospital?.province || catalog.currentProvince
+);
+const initialCity = normalizeCity(
+  initialProvince,
+  queryCity || queryHospital?.city || catalog.currentCity
+);
 const form = reactive({
   targetType: "group",
-  targetHospitalId: catalog.currentHospital?.id || "",
-  serviceType: "讲座",
-  province: catalog.currentProvince,
-  city: catalog.currentCity,
-  topic: "",
+  targetHospitalId:
+    queryHospital?.id || catalog.currentHospital?.id || "",
+  serviceType: SERVICES.some((item) => item.id === queryService)
+    ? queryService
+    : "讲座",
+  province: initialProvince,
+  city: initialCity,
+  topic: String(route.query.topic || ""),
   participants: "",
   estimatedPeople: "",
   preferredMonth: 0,
@@ -192,6 +208,37 @@ const form = reactive({
   note: ""
 });
 const cities = computed(() => cityData[form.province] || []);
+
+function normalizeProvince(value) {
+  const text = String(value || "").trim();
+  if (provinces.includes(text)) return text;
+  const withSuffix = /市$/.test(text) ? text : `${text}市`;
+  if (provinces.includes(withSuffix)) return withSuffix;
+  return (
+    provinces.find(
+      (item) =>
+        item.startsWith(text.replace(/[省市]$/, "")) ||
+        text.replace(/[省市]$/, "").startsWith(item.replace(/[省市]$/, ""))
+    ) ||
+    provinces[0] ||
+    ""
+  );
+}
+
+function normalizeCity(province, value) {
+  const options = cityData[province] || [];
+  const text = String(value || "").trim();
+  if (options.includes(text)) return text;
+  return (
+    options.find(
+      (item) =>
+        item.startsWith(text.replace(/市$/, "")) ||
+        text.replace(/市$/, "").startsWith(item.replace(/市$/, ""))
+    ) ||
+    options[0] ||
+    ""
+  );
+}
 
 function onProvinceChange() {
   form.city = cities.value[0] || "";

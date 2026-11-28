@@ -7,7 +7,7 @@
     />
     <div class="profile-page-hero section-gutter">
       <div>
-        <span>{{ session.currentUser?.name?.slice(-2) }}</span>
+        <span>{{ session.currentUser?.name?.slice(0, 1) }}</span>
         <div>
           <strong>{{ session.currentUser?.orgName }}</strong>
           <p>{{ session.currentUser?.name }} · {{ session.currentUser?.title || "机构联系人" }}</p>

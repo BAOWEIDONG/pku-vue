@@ -2,7 +2,7 @@
   <div class="admin-demand-list">
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="catalog.preferences.hospitalId" @change="pickHospital">
+      <select :value="catalog.adminScopeHospitalId" @change="pickHospital">
         <option value="">全部医院</option>
         <option v-for="hospital in catalog.activeHospitals" :key="hospital.id" :value="hospital.id">
           {{ hospital.name }}
@@ -109,7 +109,12 @@ const filters = [
   { id: "cancelled", label: "已取消" },
   { id: "closed", label: "已关闭" }
 ];
-const allDemands = computed(() => booking.adminDemands());
+const allDemands = computed(() => {
+  const list = booking.adminDemands();
+  const scopeId = catalog.adminScopeHospitalId;
+  if (!scopeId) return list;
+  return list.filter((item) => item.targetHospitalId === scopeId);
+});
 const demands = computed(() =>
   allDemands.value.filter(
     (item) => status.value === "all" || item.status === status.value
@@ -127,10 +132,7 @@ function countBy(id) {
 }
 
 function pickHospital(event) {
-  catalog.setPreference({
-    hospitalId: event.target.value,
-    locationStatus: "manual"
-  });
+  catalog.setAdminHospitalScope(event.target.value);
 }
 
 function statusOf(item) {

@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { STORAGE_KEYS } from "@/constants";
 import { readStorage, writeStorage } from "@/repositories/storage";
 import {
+  coverageMatches,
   expertCoversCity,
   supportsService,
   tierMeta,
@@ -13,6 +14,7 @@ import { addDays, isoDate, startOfDay } from "@/utils/date";
 import { useBookingStore } from "./booking";
 import { isApiMode } from "@/config/runtime";
 import { remoteCatalog } from "@/repositories/remote";
+import { cityCenterCoordinates } from "@/services/geocode";
 
 export const useCatalogStore = defineStore("catalog", () => {
   const experts = ref(readStorage(STORAGE_KEYS.experts, []));
@@ -27,6 +29,7 @@ export const useCatalogStore = defineStore("catalog", () => {
       city: "北京市",
       province: "北京市",
       hospitalId: "pkuih",
+      adminHospitalId: "",
       coords: null,
       locationStatus: "idle",
       lastPortal: "client"
@@ -47,6 +50,10 @@ export const useCatalogStore = defineStore("catalog", () => {
       }))
       .sort((a, b) => {
         if (a.distanceKm == null && b.distanceKm == null) {
+          const city = preferences.value.city;
+          const aLocal = a.city === city || a.province === preferences.value.province;
+          const bLocal = b.city === city || b.province === preferences.value.province;
+          if (aLocal !== bLocal) return aLocal ? -1 : 1;
           return a.name.localeCompare(b.name, "zh-CN");
         }
         if (a.distanceKm == null) return 1;
@@ -68,6 +75,9 @@ export const useCatalogStore = defineStore("catalog", () => {
       hospitalsForCity(currentCity.value)[0] ||
       activeHospitals.value[0] ||
       null
+  );
+  const adminScopeHospitalId = computed(
+    () => preferences.value.adminHospitalId || ""
   );
   const nearbyHospitals = computed(() => {
     const local = activeHospitals.value.filter(
@@ -115,10 +125,12 @@ export const useCatalogStore = defineStore("catalog", () => {
 
   function selectCity(province, city) {
     const cityHospitals = hospitalsForCity(city);
+    const center = cityCenterCoordinates(city, province);
     setPreference({
       province,
       city,
-      hospitalId: cityHospitals[0]?.id || ""
+      hospitalId: cityHospitals[0]?.id || "",
+      coords: center || null
     });
   }
 
@@ -129,6 +141,10 @@ export const useCatalogStore = defineStore("catalog", () => {
       city: hospital?.city || preferences.value.city,
       province: hospital?.province || preferences.value.province
     });
+  }
+
+  function setAdminHospitalScope(id) {
+    setPreference({ adminHospitalId: id || "" });
   }
 
   function hospitalsForCity(city) {
@@ -189,24 +205,15 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function requireCoverageCheck(label, province, city) {
-    const p = String(province || "").replace(/[省市]/g, "");
-    const c = String(city || "").replace(/[省市]/g, "");
-    const text = String(label || "全国");
-    if (text.includes("全国")) return true;
-    if (text.includes("京外")) return true;
-    if (text === "山东省内、省外") return true;
-    if (text === "山东省内") return p === "山东";
-    if (text === "山东省外") return p !== "山东" && Boolean(p);
-    if (text === "山东省") return p === "山东";
-    if (text === "北京") return p === "北京";
-    if (text === "天津") return p === "天津";
-    if (text === "湖南") return p === "湖南";
-    if (text === "山西") return p === "山西";
-    if (text === "深圳") return c === "深圳";
-    return text.includes(p) || p.includes(text) || text.includes(c) || c.includes(text);
+    return coverageMatches(label, province, city);
   }
 
-  function topicsForExpert(expert, month) {
+  function topicsForExpert(
+    expert,
+    month,
+    province = currentProvince.value,
+    city = currentCity.value
+  ) {
     if (!expert) return [];
     const theme = themeFor(expert.hospitalId, month);
     if (!theme) return [];
@@ -215,7 +222,7 @@ export const useCatalogStore = defineStore("catalog", () => {
         (topic) =>
           topic.expertId === expert.id &&
           topic.active !== false &&
-          themeAvailableInCity(theme, currentProvince.value, currentCity.value, topic)
+          themeAvailableInCity(theme, province, city, topic)
       )
       .map((topic) => ({ ...topic, theme }));
   }
@@ -264,6 +271,13 @@ export const useCatalogStore = defineStore("catalog", () => {
     return availableDatesForExpert(expert.id).length > 0;
   }
 
+  function expertHasOpenSlots(expert, month = 0) {
+    if (!expert || expert.published === false) return false;
+    return availableDatesForExpert(expert.id, {
+      month: Number(month) || undefined
+    }).length > 0;
+  }
+
   function filteredExperts(options = {}) {
     const {
       scope = "nearby",
@@ -278,6 +292,7 @@ export const useCatalogStore = defineStore("catalog", () => {
       city = currentCity.value
     } = options;
     const q = String(search || "").trim().toLowerCase();
+    const seasonalMonth = Number(month) || 0;
     return publishedExperts.value
       .filter((expert) => {
         if (scope === "nearby" && hospitalId) {
@@ -286,12 +301,26 @@ export const useCatalogStore = defineStore("catalog", () => {
         if (tier !== "all" && expert.tier !== tier) return false;
         if (service !== "all" && !supportsService(expert, service)) return false;
         if (dept !== "all" && expert.dept !== dept) return false;
-        if (!expertCoversCity(expert, province, city)) return false;
-        if (month) {
-          const topics = topicsForExpert(expert, month);
+        /**
+         * 时令课题使用课题自己的履约地，不能再次套用专家日常服务属地。
+         * 否则课题覆盖当前城市、但专家日常属地不含该城市时会被错误过滤。
+         */
+        if (!seasonalMonth && !expertCoversCity(expert, province, city)) {
+          return false;
+        }
+        if (seasonalMonth) {
+          const topics = topicsForExpert(
+            expert,
+            seasonalMonth,
+            province,
+            city
+          );
           if (!topics.length) return false;
         }
-        if (availability === "bookable" && !expertBookable(expert, province, city)) {
+        if (
+          availability === "bookable" &&
+          !expertHasOpenSlots(expert, seasonalMonth)
+        ) {
           return false;
         }
         if (q) {
@@ -594,11 +623,13 @@ export const useCatalogStore = defineStore("catalog", () => {
     currentCity,
     currentProvince,
     currentHospital,
+    adminScopeHospitalId,
     nearbyHospitals,
     persist,
     setPreference,
     selectCity,
     selectHospital,
+    setAdminHospitalScope,
     hospitalsForCity,
     hospitalById,
     expertById,
@@ -610,6 +641,7 @@ export const useCatalogStore = defineStore("catalog", () => {
     availableDatesForExpert,
     remainingForDate,
     expertBookable,
+    expertHasOpenSlots,
     filteredExperts,
     publishedCounts,
     saveSlotsForExpert,

@@ -1,5 +1,26 @@
 <template>
   <div class="admin-institutions-page">
+    <div class="institution-mode-switch">
+      <button
+        type="button"
+        :class="{ 'is-active': mode === 'accounts' }"
+        @click="mode = 'accounts'"
+      >
+        <AppIcon name="users" :size="13" />
+        登录白名单
+      </button>
+      <button
+        type="button"
+        :class="{ 'is-active': mode === 'dictionary' }"
+        @click="mode = 'dictionary'"
+      >
+        <AppIcon name="building" :size="13" />
+        机构字典
+        <i>{{ organizations.organizations.length }}</i>
+      </button>
+    </div>
+
+    <template v-if="mode === 'accounts'">
     <div class="admin-stats admin-stats--three">
       <div class="admin-stat">
         <small>已开通</small>
@@ -56,6 +77,59 @@
       <h3>尚未开通机构账号</h3>
       <p>点击右上角开通后，该手机号才能登录机构端。</p>
     </div>
+    </template>
+
+    <template v-else>
+      <div class="org-dictionary-toolbar">
+        <div class="org-dictionary-search">
+          <AppIcon name="search" :size="15" />
+          <input
+            v-model.trim="orgSearch"
+            type="search"
+            placeholder="搜索机构名称、类型或地区"
+            autocomplete="off"
+          />
+          <button v-if="orgSearch" type="button" aria-label="清空" @click="orgSearch = ''">
+            <AppIcon name="x" :size="11" />
+          </button>
+        </div>
+        <button class="btn btn--primary btn--sm" type="button" @click="openOrgNew">
+          <AppIcon name="plus" :size="13" />
+          新增机构
+        </button>
+      </div>
+      <p class="org-dictionary-hint">
+        <AppIcon name="shield" :size="13" />
+        机构字典用于机构白名单开通与企业资料维护，机构名称不再手工填写，统一从字典中模糊搜索选择。
+      </p>
+      <div class="org-dictionary-list">
+        <button
+          v-for="item in filteredOrganizations"
+          :key="item.id"
+          class="org-dictionary-row"
+          :class="{ 'is-off': item.active === false }"
+          type="button"
+          @click="openOrgEdit(item)"
+        >
+          <span class="org-dictionary-row__mark">{{ (item.name || "机").slice(0, 1) }}</span>
+          <span class="org-dictionary-row__body">
+            <strong>
+              {{ item.name }}
+              <i class="role-tag" :class="item.active === false ? 'is-off' : 'role-tag--operator'">
+                {{ item.active === false ? "已停用" : item.type || "企业" }}
+              </i>
+            </strong>
+            <small>{{ item.region || "地区待补充" }}{{ item.active === false ? " · 不在下拉中展示" : "" }}</small>
+          </span>
+          <AppIcon name="edit" :size="13" />
+        </button>
+        <div v-if="!filteredOrganizations.length" class="empty-state">
+          <span class="empty-state__icon"><AppIcon name="search" :size="24" /></span>
+          <h3>未找到匹配机构</h3>
+          <p>可调整关键词，或点击右上角新增机构。</p>
+        </div>
+      </div>
+    </template>
 
     <BottomSheet
       v-model="editorOpen"
@@ -79,10 +153,13 @@
           <input v-model.trim="draft.name" placeholder="机构联系人姓名" />
         </div>
       </div>
-      <div class="field">
-        <label>单位名称 <span>选填，机构登录后补充</span></label>
-        <input v-model.trim="draft.orgName" placeholder="如已知可填写，否则留空" />
-      </div>
+      <OrgPicker
+        v-model="draft.orgName"
+        label="单位名称（选填，机构登录后补充）"
+        placeholder="搜索并选择机构，留空则由机构登录后补充"
+        hint="从机构字典选择，支持模糊搜索。"
+        @change="onOrgNameChange"
+      />
       <div class="field-row">
         <div class="field">
           <label>机构类型 <span>选填</span></label>
@@ -118,22 +195,70 @@
         </button>
       </template>
     </BottomSheet>
+
+    <BottomSheet
+      v-model="orgEditorOpen"
+      :title="orgDraft.id ? '编辑机构' : '新增机构'"
+      eyebrow="机构字典 · 全平台共用"
+    >
+      <label class="form-field">
+        <span>机构全称 <em>*</em></span>
+        <input v-model.trim="orgDraft.name" placeholder="请输入机构工商全称" />
+      </label>
+      <div class="form-grid-2">
+        <label class="form-field">
+          <span>机构类型 <em>*</em></span>
+          <span class="form-select">
+            <select v-model="orgDraft.type">
+              <option v-for="item in INSTITUTION_TYPES" :key="item" :value="item">{{ item }}</option>
+            </select>
+            <AppIcon name="chevronDown" :size="14" />
+          </span>
+        </label>
+        <label class="form-field">
+          <span>所在省份</span>
+          <span class="form-select">
+            <select v-model="orgDraft.region">
+              <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
+            </select>
+            <AppIcon name="chevronDown" :size="14" />
+          </span>
+        </label>
+      </div>
+      <label class="switch-row">
+        <span><strong>在机构下拉中展示</strong><small>停用后仍保留历史资料，但新选择时不可选</small></span>
+        <input v-model="orgDraft.active" type="checkbox" />
+      </label>
+      <template #footer>
+        <button type="button" class="btn btn--ghost" @click="orgEditorOpen = false">取消</button>
+        <button type="button" class="btn btn--primary" @click="saveOrganization">保存机构</button>
+      </template>
+    </BottomSheet>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { INSTITUTION_TYPES } from "@/constants";
+import { getChinaCities } from "@/data/bootstrap";
 import { useBookingStore } from "@/stores/booking";
+import { useOrganizationStore } from "@/stores/organizations";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import OrgPicker from "@/components/OrgPicker.vue";
 
 const session = useSessionStore();
 const booking = useBookingStore();
+const organizations = useOrganizationStore();
 const ui = useUiStore();
+const data = getChinaCities();
+const provinces = Object.keys(data);
+const mode = ref("accounts");
+const orgSearch = ref("");
 const editorOpen = ref(false);
+const orgEditorOpen = ref(false);
 const draft = reactive({
   originalPhone: "",
   phone: "",
@@ -156,6 +281,23 @@ const accounts = computed(() =>
         String(a.orgName || "").localeCompare(String(b.orgName || ""), "zh-CN")
     )
 );
+const filteredOrganizations = computed(() => {
+  const q = orgSearch.value.trim().toLowerCase();
+  const list = organizations.organizations
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+  if (!q) return list;
+  return list.filter((item) =>
+    `${item.name} ${item.type || ""} ${item.region || ""}`.toLowerCase().includes(q)
+  );
+});
+const orgDraft = reactive({
+  id: "",
+  name: "",
+  type: "企业",
+  region: "北京市",
+  active: true
+});
 const activeCount = computed(
   () => accounts.value.filter((item) => item.active !== false).length
 );
@@ -202,6 +344,50 @@ function edit(item) {
     originalPhone: item.phone
   });
   editorOpen.value = true;
+}
+
+function onOrgNameChange(name) {
+  const organization = organizations.byName(name);
+  if (!organization) return;
+  if (organization.type) draft.orgType = organization.type;
+  if (organization.region) {
+    draft.province = organization.region;
+    draft.city = organization.region;
+  }
+}
+
+function openOrgNew() {
+  Object.assign(orgDraft, {
+    id: "",
+    name: "",
+    type: "企业",
+    region: "北京市",
+    active: true
+  });
+  orgEditorOpen.value = true;
+}
+
+function openOrgEdit(item) {
+  Object.assign(orgDraft, {
+    ...item,
+    region: item.region || "北京市"
+  });
+  orgEditorOpen.value = true;
+}
+
+function saveOrganization() {
+  const result = organizations.save(orgDraft);
+  if (!result.ok) {
+    ui.error(result.message);
+    return;
+  }
+  booking.logOperation(
+    orgDraft.id ? "编辑机构字典" : "新增机构字典",
+    result.organization.name,
+    { entityType: "organization", entityId: result.organization.id }
+  );
+  orgEditorOpen.value = false;
+  ui.success(orgDraft.id ? "机构字典已更新" : "机构已加入字典");
 }
 
 async function save() {

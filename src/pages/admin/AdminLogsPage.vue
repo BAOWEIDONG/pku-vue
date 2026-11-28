@@ -2,7 +2,7 @@
   <div class="admin-logs-page">
     <div v-if="session.isSuperadmin" class="admin-scope">
       <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="catalog.preferences.hospitalId" @change="pickHospital">
+      <select :value="catalog.adminScopeHospitalId" @change="pickHospital">
         <option value="">全部医院</option>
         <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
           {{ item.name }}
@@ -39,19 +39,15 @@ const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const logs = computed(() => {
-  const hospitalId = catalog.preferences.hospitalId;
+  const hospitalId = session.isSuperadmin
+    ? catalog.adminScopeHospitalId
+    : session.adminHospitalId;
   return booking.operationLogs
-    .filter(
-      (item) =>
-        !hospitalId || !item.hospitalId || item.hospitalId === hospitalId
-    )
+    .filter((item) => !hospitalId || item.hospitalId === hospitalId)
     .slice(0, 120);
 });
 
 function pickHospital(event) {
-  catalog.setPreference({
-    hospitalId: event.target.value,
-    locationStatus: "manual"
-  });
+  catalog.setAdminHospitalScope(event.target.value);
 }
 </script>

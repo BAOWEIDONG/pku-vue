@@ -38,6 +38,46 @@
       </div>
 
       <template v-if="step === 1">
+        <section
+          class="flow-section"
+          :class="{ 'is-invalid': sectionInvalid('address') }"
+          data-booking-error="address"
+        >
+          <div class="flow-section__head">
+            <h2>活动地点</h2>
+            <span>先确定活动城市，专家与主题将按城市匹配</span>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>省份</label>
+              <select v-model="form.province" @change="onProvinceChange">
+                <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>城市</label>
+              <select v-model="form.city" @change="onCityChange">
+                <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>详细地址 <em>*</em></label>
+            <input
+              v-model.trim="form.address"
+              type="text"
+              placeholder="请输入企业详细地址，如：XX路XX号XX大厦"
+            />
+          </div>
+          <div class="field">
+            <label>场地名称 <span>选填</span></label>
+            <input v-model.trim="form.venueName" type="text" placeholder="如：总部大楼 3 层报告厅" />
+          </div>
+          <span v-if="sectionInvalid('address')" class="field-error-text">
+            <AppIcon name="alert" :size="11" /> {{ issueText("address") }}
+          </span>
+        </section>
+
         <section class="flow-section" :class="{ 'is-invalid': sectionInvalid('service') }">
           <div class="flow-section__head">
             <h2>服务类型</h2>
@@ -73,17 +113,37 @@
               <AppIcon name="sparkles" :size="12" />
               专家为必选项。{{ doctorFilterText }}
             </p>
+            <div class="booking-doctor__search">
+              <AppIcon name="search" :size="14" />
+              <input
+                v-model.trim="doctorSearch"
+                type="search"
+                placeholder="搜索专家姓名、科室或擅长方向"
+                autocomplete="off"
+              />
+              <button v-if="doctorSearch" type="button" aria-label="清空搜索" @click="doctorSearch = ''">
+                <AppIcon name="x" :size="11" />
+              </button>
+            </div>
             <div v-if="themeMonth && service === '讲座'" class="booking-doctor__filter">
               <span><AppIcon name="leaf" :size="13" /></span>
               <span>
                 <strong>
-                  {{ selectedTopic ? "课题已限定专家" : `${themeMonth} 月时令主题已筛选` }}
+                  {{
+                    selectedTopic
+                      ? "课题已限定专家"
+                      : lockedMonth
+                        ? `${themeMonth} 月时令主题已筛选`
+                        : `${themeMonth} 月时令主题优先推荐`
+                  }}
                 </strong>
                 <small>
                   {{
                     selectedTopic
                       ? "切换课题或取消当前课题后，候选专家会同步更新。"
-                      : "选择具体课题后，候选专家会进一步收敛。"
+                      : lockedMonth
+                        ? "仅展示可承接本月已配置主题的专家。"
+                        : "带“本月主题”标签的专家优先展示，选择具体课题后会进一步收敛。"
                   }}
                 </small>
               </span>
@@ -94,7 +154,7 @@
               </span>
             </div>
             <article
-              v-for="row in candidateRows"
+              v-for="row in visibleCandidateRows"
               :key="row.expert.id"
               class="booking-doctor"
               :class="{
@@ -103,7 +163,7 @@
               }"
             >
               <button class="booking-doctor__profile" type="button" @click="previewExpert(row.expert)">
-                <img :src="expertAvatarUrl(row.expert)" :alt="row.expert.name" loading="lazy" />
+                <img :src="expertThumbUrl(row.expert)" :alt="row.expert.name" loading="lazy" />
                 <span>
                   <strong>
                     {{ row.expert.name }}
@@ -112,6 +172,9 @@
                       :class="`tier-tag--${row.expert.tier}`"
                     >
                       {{ tierMeta(row.expert.tier).short }}
+                    </span>
+                    <span v-if="row.themeMatched" class="booking-doctor__theme-badge">
+                      本月主题
                     </span>
                     <i>{{ row.expert.deptTitle }}</i>
                   </strong>
@@ -159,6 +222,10 @@
               <button class="btn btn--soft btn--sm" type="button" @click="goDemand">
                 <AppIcon name="send" :size="13" /> 发起提需
               </button>
+            </div>
+            <div v-else-if="!visibleCandidateRows.length" class="inline-empty">
+              <strong>没有匹配「{{ doctorSearch }}」的专家</strong>
+              <span>可清空搜索词，或调整服务类型、活动城市后重新查看。</span>
             </div>
             <div v-else-if="!bookableCount" class="inline-empty booking-demand-empty">
               <strong>当前没有可预约的专家</strong>
@@ -231,43 +298,6 @@
 
         <section
           class="flow-section"
-          :class="{ 'is-invalid': sectionInvalid('address') }"
-          data-booking-error="address"
-        >
-          <div class="flow-section__head">
-            <h2>活动地点</h2>
-            <span>地址为必填</span>
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label>省份</label>
-              <select v-model="form.province" @change="onProvinceChange">
-                <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>城市</label>
-              <select v-model="form.city" @change="onCityChange">
-                <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="field">
-            <label>详细地址 <em>*</em></label>
-            <input
-              v-model.trim="form.address"
-              type="text"
-              placeholder="请输入企业详细地址，如：XX路XX号XX大厦"
-            />
-          </div>
-          <div class="field">
-            <label>场地名称 <span>选填</span></label>
-            <input v-model.trim="form.venueName" type="text" placeholder="如：总部大楼 3 层报告厅" />
-          </div>
-        </section>
-
-        <section
-          class="flow-section"
           :class="{ 'is-invalid': sectionInvalid('topic') }"
           data-booking-error="topic"
         >
@@ -287,6 +317,9 @@
                       ? "已按所选主题月份展示"
                       : "尚未选择日期，暂展示当前月"
                 }}
+              </small>
+              <small v-if="themeMonth && themeMonth !== currentMonthValue" class="booking-topic-readonly">
+                非本月时令主题仅供浏览，可直接填写自定义主题
               </small>
             </span>
           </div>
@@ -317,7 +350,8 @@
               class="topic-chip"
               :class="{
                 'is-active': selectedTopicId === row.topic.id,
-                'is-unavailable': !row.available
+                'is-unavailable': !row.available,
+                'is-readonly': row.available && !row.selectable
               }"
             >
               <button
@@ -331,17 +365,25 @@
                 </span>
                 <small>
                   <AppIcon name="mapPin" :size="9" />
-                  {{ row.coverage }}{{ row.available ? "" : " · 当前城市不可约" }}
+                  {{ row.coverage }}{{ topicSuffix(row) }}
                 </small>
               </button>
               <button
                 class="topic-chip__select"
                 :class="{ 'is-active': selectedTopicId === row.topic.id }"
                 type="button"
-                :disabled="!row.available"
+                :disabled="!row.selectable"
                 @click="toggleTopic(row)"
               >
-                {{ selectedTopicId === row.topic.id ? "已选" : row.available ? "选择" : "不可约" }}
+                {{
+                  selectedTopicId === row.topic.id
+                    ? "已选"
+                    : !row.available
+                      ? "不可约"
+                      : !row.selectable
+                        ? "非本月"
+                        : "选择"
+                }}
               </button>
             </div>
             <div v-if="!visibleTopicRows.length" class="inline-empty">
@@ -508,7 +550,14 @@
         class="sheet-backdrop booking-preview-backdrop"
         @click.self="previewDoctor = null"
       >
-        <section class="sheet booking-doctor-preview" role="dialog" aria-modal="true">
+        <section
+          class="sheet booking-doctor-preview"
+          role="dialog"
+          aria-modal="true"
+          @touchstart.passive="onSheetTouchStart"
+          @touchmove="onSheetTouchMove"
+          @touchend="onDoctorSheetTouchEnd"
+        >
           <div class="sheet__grabber doctor-hero__grabber"></div>
           <header class="doctor-hero">
             <div class="doctor-hero__bg"></div>
@@ -579,7 +628,14 @@
         class="sheet-backdrop booking-preview-backdrop"
         @click.self="previewThemeRow = null"
       >
-        <section class="sheet theme-sheet booking-theme-preview" role="dialog" aria-modal="true">
+        <section
+          class="sheet theme-sheet booking-theme-preview"
+          role="dialog"
+          aria-modal="true"
+          @touchstart.passive="onSheetTouchStart"
+          @touchmove="onSheetTouchMove"
+          @touchend="onThemeSheetTouchEnd"
+        >
           <div class="sheet__grabber theme-sheet__grabber"></div>
           <div class="theme-hero">
             <img :src="assetUrl(activeTheme.image)" alt="" decoding="async" />
@@ -587,6 +643,10 @@
             <div class="theme-hero__top">
               <span><AppIcon name="leaf" :size="13" /> 时令主题 · 讲座</span>
               <div class="theme-hero__top-actions">
+                <em v-if="themeMonth && themeMonth !== currentMonthValue" class="theme-readonly-badge">
+                  <AppIcon name="history" :size="11" />
+                  非本月主题 · 仅供浏览
+                </em>
                 <button type="button" aria-label="关闭" @click="previewThemeRow = null">
                   <AppIcon name="x" :size="15" />
                 </button>
@@ -637,10 +697,11 @@
                     class="theme-topic-card"
                     :class="{
                       'is-focus': selectedTopicId === row.topic.id,
-                      'is-unavailable': !row.available
+                      'is-unavailable': !row.available,
+                      'is-readonly': row.available && !row.selectable
                     }"
                     type="button"
-                    :disabled="!row.available"
+                    :disabled="!row.selectable"
                     @click="choosePreviewThemeTopic(row)"
                   >
                     <span class="theme-topic-card__dept">{{ row.topic.dept }}</span>
@@ -662,10 +723,18 @@
             <button
               class="btn btn--primary"
               type="button"
-              :disabled="!previewThemeRow.available"
+              :disabled="!previewThemeRow.selectable"
               @click="choosePreviewThemeTopic(previewThemeRow)"
             >
-              {{ selectedTopicId === previewThemeRow.topic.id ? "取消该主题" : "选择该主题" }}
+              {{
+                selectedTopicId === previewThemeRow.topic.id
+                  ? "取消该主题"
+                  : !previewThemeRow.available
+                    ? "当前城市不可约"
+                    : !previewThemeRow.selectable
+                      ? "非本月仅供浏览"
+                      : "选择该主题"
+              }}
               <AppIcon name="check" :size="15" />
             </button>
           </div>
@@ -686,7 +755,7 @@ import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { expertCoversCity, tierMeta } from "@/utils/coverage";
 import { currentMonth, formatDateZh } from "@/utils/date";
-import { expertAvatarUrl, formatMonthDay } from "@/utils/expert";
+import { expertAvatarUrl, expertThumbUrl, formatMonthDay } from "@/utils/expert";
 import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -708,6 +777,7 @@ const validationIssues = ref([]);
 const submitted = ref(false);
 const previewDoctor = ref(null);
 const previewThemeRow = ref(null);
+const doctorSearch = ref("");
 
 const initialDoctor = catalog.expertById(String(route.query.doctorId || ""));
 const hospitalId = ref(
@@ -728,6 +798,7 @@ const service = ref(
 );
 const selectedExpertId = ref(initialDoctor?.id || "");
 const selectedTopicId = ref(String(route.query.topicId || ""));
+const selectedTopicMonth = ref(0);
 const date = ref("");
 const lockedMonth = Number(route.query.month) || 0;
 const form = reactive({
@@ -750,7 +821,7 @@ const dateMonth = computed(() =>
   date.value ? Number(date.value.slice(5, 7)) : 0
 );
 const themeMonth = computed(
-  () => lockedMonth || dateMonth.value || (selectedTopicId.value ? currentMonthValue : 0)
+  () => lockedMonth || selectedTopicMonth.value || dateMonth.value || 0
 );
 const activeTheme = computed(() =>
   themeMonth.value && service.value === "讲座"
@@ -774,12 +845,17 @@ const allTopicRows = computed(() => {
   if (!activeTheme.value || service.value !== "讲座") return [];
   return activeTheme.value.topics
     .filter((topic) => topic.active !== false)
-    .map((topic) => ({
-      topic,
-      expert: topic.expertId ? catalog.expertById(topic.expertId) : null,
-      available: topicAvailable(topic),
-      coverage: catalog.topicCities(topic, activeTheme.value).join(" / ") || "待配置"
-    }));
+    .map((topic) => {
+      const available = topicAvailable(topic);
+      return {
+        topic,
+        expert: topic.expertId ? catalog.expertById(topic.expertId) : null,
+        available,
+        selectable: available && themeMonth.value === currentMonthValue,
+        coverage:
+          catalog.topicCities(topic, activeTheme.value).join(" / ") || "待配置"
+      };
+    });
 });
 const selectedTopicRow = computed(() =>
   allTopicRows.value.find((row) => row.topic.id === selectedTopicId.value)
@@ -802,19 +878,24 @@ const themeExpertIds = computed(
 );
 
 const candidateRows = computed(() => {
+  const useTopicCoverage = Boolean(selectedTopic.value || lockedMonth);
   const rows = catalog.publishedExperts
     .filter(
       (expert) =>
         expert.hospitalId === hospitalId.value &&
         expert.services?.includes(service.value) &&
-        expertCoversCity(expert, form.province, form.city)
+        (useTopicCoverage ||
+          expertCoversCity(expert, form.province, form.city))
     )
     .filter((expert) => {
-      if (service.value !== "讲座" || !themeMonth.value) return true;
+      if (service.value !== "讲座") return true;
       if (selectedTopic.value?.expertId) {
         return expert.id === selectedTopic.value.expertId;
       }
-      return themeExpertIds.value.has(expert.id);
+      if (lockedMonth) {
+        return themeExpertIds.value.has(expert.id);
+      }
+      return true;
     })
     .map((expert) => {
       const dates = catalog.availableDatesForExpert(expert.id, {
@@ -822,6 +903,11 @@ const candidateRows = computed(() => {
       });
       return {
         expert,
+        themeMatched:
+          service.value === "讲座" &&
+          !selectedTopic.value &&
+          !lockedMonth &&
+          themeExpertIds.value.has(expert.id),
         bookable: dates.length > 0,
         next: dates[0]?.date || "",
         status: dates.length ? "open" : "full",
@@ -835,6 +921,7 @@ const candidateRows = computed(() => {
     .sort(
       (a, b) =>
         Number(b.bookable) - Number(a.bookable) ||
+        Number(b.themeMatched) - Number(a.themeMatched) ||
         a.expert.tier.localeCompare(b.expert.tier) ||
         a.expert.name.localeCompare(b.expert.name, "zh-CN")
     );
@@ -843,6 +930,15 @@ const candidateRows = computed(() => {
 const bookableCount = computed(
   () => candidateRows.value.filter((row) => row.bookable).length
 );
+const visibleCandidateRows = computed(() => {
+  const q = doctorSearch.value.trim().toLowerCase();
+  if (!q) return candidateRows.value;
+  return candidateRows.value.filter((row) =>
+    `${row.expert.name} ${row.expert.dept} ${row.expert.deptTitle} ${row.expert.specialty} ${row.expert.intro}`
+      .toLowerCase()
+      .includes(q)
+  );
+});
 const previewRow = computed(() =>
   previewDoctor.value
     ? candidateRows.value.find((row) => row.expert.id === previewDoctor.value.id)
@@ -865,16 +961,20 @@ const doctorFilterText = computed(() => {
     return `已按课题「${selectedTopic.value.title}」筛选，仅展示对应主讲专家。`;
   }
   if (themeMonth.value && service.value === "讲座") {
-    return `已按 ${themeMonth.value} 月时令主题筛选，候选专家 ${candidateRows.value.length} 位，${bookableCount.value} 位可约。`;
+    const matched = candidateRows.value.filter((row) => row.themeMatched).length;
+    return matched
+      ? `已优先展示 ${themeMonth.value} 月时令主题专家 ${matched} 位；其他可提供讲座且可约的专家仍可切换。`
+      : `${themeMonth.value} 月暂无可承接当前城市主题的专家，可自选其他讲座专家或发起提需。`;
   }
   return `当前共 ${candidateRows.value.length} 位可提供「${serviceLabel.value}」的专家，${bookableCount.value} 位可约。`;
 });
 
 const dateOptions = computed(() => {
   if (!selectedExpert.value) return [];
+  const monthFilter = lockedMonth || (selectedTopic.value ? themeMonth.value : 0);
   return catalog
     .availableDatesForExpert(selectedExpert.value.id, {
-      month: themeMonth.value || undefined
+      month: monthFilter || undefined
     })
     .slice(0, 30)
     .map((item) => {
@@ -925,9 +1025,11 @@ function serviceIcon(id) {
 
 function setService(id) {
   service.value = id;
+  doctorSearch.value = "";
   validationIssues.value = [];
   if (id !== "讲座") {
     selectedTopicId.value = "";
+    selectedTopicMonth.value = 0;
     if (
       selectedExpert.value &&
       !selectedExpert.value.services?.includes(id)
@@ -943,8 +1045,10 @@ function toggleExpert(row) {
   if (selectedExpertId.value === row.expert.id) {
     selectedExpertId.value = "";
     date.value = "";
-    if (selectedTopic.value && !selectedTopicRow.value?.available) {
+    if (selectedTopic.value) {
       selectedTopicId.value = "";
+      selectedTopicMonth.value = 0;
+      form.activityTheme = "";
     }
     return;
   }
@@ -959,6 +1063,7 @@ function toggleExpert(row) {
   selectedExpertId.value = row.expert.id;
   if (selectedTopic.value?.expertId && selectedTopic.value.expertId !== row.expert.id) {
     selectedTopicId.value = "";
+    selectedTopicMonth.value = 0;
     form.activityTheme = "";
   } else if (!selectedTopic.value) {
     form.activityTheme = "";
@@ -970,6 +1075,49 @@ function toggleExpert(row) {
 
 function previewExpert(expert) {
   previewDoctor.value = expert;
+}
+
+let sheetStartY = 0;
+let sheetDelta = 0;
+let sheetEl = null;
+
+function onSheetTouchStart(event) {
+  const point = event.touches?.[0];
+  if (!point) return;
+  sheetStartY = point.clientY;
+  sheetDelta = 0;
+  sheetEl = event.currentTarget;
+}
+
+function onSheetTouchMove(event) {
+  if (!sheetEl) return;
+  const point = event.touches?.[0];
+  if (!point) return;
+  const scroller = sheetEl.querySelector(".sheet__body");
+  if (scroller && scroller.scrollTop > 0) return;
+  sheetDelta = Math.max(0, point.clientY - sheetStartY);
+  if (sheetDelta > 0) {
+    sheetEl.style.transform = `translateY(${sheetDelta}px)`;
+    sheetEl.style.transition = "none";
+  }
+}
+
+function resetSheetSwipe(shouldClose) {
+  if (!sheetEl) return false;
+  sheetEl.style.transform = "";
+  sheetEl.style.transition = "";
+  const close = shouldClose && sheetDelta > 96;
+  sheetDelta = 0;
+  sheetEl = null;
+  return close;
+}
+
+function onDoctorSheetTouchEnd() {
+  if (resetSheetSwipe(true)) previewDoctor.value = null;
+}
+
+function onThemeSheetTouchEnd() {
+  if (resetSheetSwipe(true)) previewThemeRow.value = null;
 }
 
 function selectPreviewDoctor() {
@@ -989,27 +1137,26 @@ function selectDate(value) {
     )
   ) {
     selectedTopicId.value = "";
+    selectedTopicMonth.value = 0;
     form.activityTheme = "";
   }
 }
 
 function toggleTopic(row) {
-  if (!row.available) return;
+  if (!row.selectable) return;
   validationIssues.value = [];
   if (selectedTopicId.value === row.topic.id) {
     selectedTopicId.value = "";
+    selectedTopicMonth.value = 0;
     form.activityTheme = "";
     return;
   }
   selectedTopicId.value = row.topic.id;
+  selectedTopicMonth.value = themeMonth.value || activeTheme.value?.month || currentMonthValue;
   form.activityTheme = row.topic.title;
   if (row.topic.expertId) {
     const expert = catalog.expertById(row.topic.expertId);
-    if (
-      expert &&
-      expert.services?.includes(service.value) &&
-      expertCoversCity(expert, form.province, form.city)
-    ) {
+    if (expert && expert.services?.includes(service.value)) {
       selectedExpertId.value = expert.id;
       if (date.value && !dateOptions.value.some((item) => item.date === date.value)) {
         date.value = "";
@@ -1038,16 +1185,19 @@ function onProvinceChange() {
 
 function onCityChange() {
   validationIssues.value = [];
+  if (selectedTopic.value && !topicAvailable(selectedTopic.value)) {
+    selectedTopicId.value = "";
+    selectedTopicMonth.value = 0;
+    form.activityTheme = "";
+  }
   if (
     selectedExpert.value &&
-    !expertCoversCity(selectedExpert.value, form.province, form.city)
+    !candidateRows.value.some(
+      (row) => row.expert.id === selectedExpert.value.id
+    )
   ) {
     selectedExpertId.value = "";
     date.value = "";
-  }
-  if (selectedTopic.value && !topicAvailable(selectedTopic.value)) {
-    selectedTopicId.value = "";
-    form.activityTheme = "";
   }
 }
 
@@ -1086,6 +1236,12 @@ function validate() {
       key: "topic",
       focus: "topic",
       message: "所选时令主题不覆盖当前活动城市，请更换课题。"
+    });
+  } else if (selectedTopicRow.value && !selectedTopicRow.value.selectable) {
+    issues.push({
+      key: "topic",
+      focus: "topic",
+      message: "非本月时令主题仅供浏览，请取消该主题后直接填写自定义主题。"
     });
   }
   validationIssues.value = issues;
@@ -1164,13 +1320,21 @@ function issueText(name) {
   return validationIssues.value.find((issue) => issue.key === name)?.message || "";
 }
 
+function topicSuffix(row) {
+  if (!row.available) return " · 当前城市不可约";
+  if (!row.selectable) return " · 非本月仅供浏览";
+  return "";
+}
+
 function goDemand() {
   router.push({
     path: "/demands/new",
     query: {
       service: service.value,
       hospitalId: hospitalId.value,
-      topic: form.activityTheme || undefined
+      topic: form.activityTheme || undefined,
+      province: form.province,
+      city: form.city
     }
   });
 }

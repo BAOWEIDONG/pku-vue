@@ -30,8 +30,16 @@
         <div class="doctor-hero__meta">
           <span><AppIcon name="clock" :size="12" />提前 {{ expert.leadDays }} 天申请</span>
           <span><AppIcon name="mapPin" :size="12" />{{ coverageLabel }}</span>
-          <span class="doctor-hero__avail" :class="bookable ? 'is-open' : 'is-full'">
-            {{ bookable ? `最近可约 ${formatMonthDay(nextDate)}` : "暂无可约档期" }}
+          <span class="doctor-hero__avail" :class="canBook ? 'is-open' : 'is-full'">
+            {{
+              isNonCurrentTheme
+                ? "非本月主题 · 仅供浏览"
+                : bookable
+                  ? `最近可约 ${formatMonthDay(nextDate)}`
+                  : lockedMonth
+                    ? "本月暂无可约档期"
+                    : "暂无可约档期"
+            }}
           </span>
         </div>
       </header>
@@ -135,10 +143,18 @@
         <button
           class="btn btn--primary"
           type="button"
-          :disabled="!bookable"
+          :disabled="!canBook && !canRequestDemand"
           @click="bookNow"
         >
-          {{ bookable ? "预约该专家" : "暂无可约档期" }}
+          {{
+            isNonCurrentTheme
+              ? "非本月主题 · 仅供浏览"
+              : bookable
+                ? "预约该专家"
+                : canRequestDemand
+                  ? "本月暂无号源 · 发起提需"
+                  : "暂无可约档期"
+          }}
           <AppIcon name="arrowRight" :size="15" />
         </button>
       </footer>
@@ -176,7 +192,8 @@ const catalog = useCatalogStore();
 const session = useSessionStore();
 const expert = computed(() => catalog.expertById(String(route.params.id)));
 const lockedMonth = computed(() => Number(route.query.month) || 0);
-const selectedMonth = ref(lockedMonth.value || currentMonth());
+const currentMonthValue = currentMonth();
+const selectedMonth = ref(lockedMonth.value || currentMonthValue);
 const months = Array.from({ length: 12 }, (_, index) => index + 1);
 
 const tier = computed(() => tierMeta(expert.value?.tier));
@@ -190,9 +207,24 @@ const topics = computed(() =>
   expert.value ? catalog.topicsForExpert(expert.value, selectedMonth.value) : []
 );
 const dates = computed(() =>
-  expert.value ? catalog.availableDatesForExpert(expert.value.id) : []
+  expert.value
+    ? catalog.availableDatesForExpert(expert.value.id, {
+        month: lockedMonth.value || undefined
+      })
+    : []
 );
 const bookable = computed(() => dates.value.length > 0);
+const isNonCurrentTheme = computed(
+  () =>
+    Boolean(lockedMonth.value) && lockedMonth.value !== currentMonthValue
+);
+const canBook = computed(() => bookable.value && !isNonCurrentTheme.value);
+const canRequestDemand = computed(
+  () =>
+    Boolean(lockedMonth.value) &&
+    lockedMonth.value === currentMonthValue &&
+    !bookable.value
+);
 const nextDate = computed(() => dates.value[0]?.date || "");
 const coverageLabel = computed(() => {
   const labels = Array.isArray(expert.value?.coverageCities)
@@ -237,7 +269,7 @@ function topicCoverage(topic) {
 }
 
 function goBack() {
-  if (window.history.length > 1) router.back();
+  if (window.history.state?.back) router.back();
   else router.replace("/experts");
 }
 
@@ -252,6 +284,7 @@ function openTheme(topic) {
 }
 
 function bookNow() {
+  if (isNonCurrentTheme.value) return;
   if (!session.isClientLoggedIn) {
     router.push({
       path: "/login",
@@ -259,12 +292,30 @@ function bookNow() {
     });
     return;
   }
+  if (!bookable.value) {
+    router.push({
+      path: "/demands/new",
+      query: {
+        service: "讲座",
+        hospitalId: expert.value.hospitalId
+      }
+    });
+    return;
+  }
+  const requestedService = String(route.query.service || "");
+  const service =
+    lockedMonth.value
+      ? "讲座"
+      : expert.value.services.includes(requestedService)
+        ? requestedService
+        : expert.value.services[0];
   router.push({
     path: "/booking",
     query: {
       doctorId: expert.value.id,
-      service: expert.value.services[0],
-      hospitalId: expert.value.hospitalId
+      service,
+      hospitalId: expert.value.hospitalId,
+      ...(lockedMonth.value ? { month: lockedMonth.value } : {})
     }
   });
 }

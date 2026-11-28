@@ -63,6 +63,6 @@ const session = useSessionStore();
 useEdgeSwipeBack(router, "/");
 const initials = computed(() => {
   const name = session.currentUser?.name || session.currentUser?.orgName || "企";
-  return name.slice(-2);
+  return String(name).slice(0, 1);
 });
 </script>

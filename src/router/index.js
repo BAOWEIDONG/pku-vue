@@ -1,39 +1,54 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import { useSessionStore } from "@/stores/session";
 import { setPageScrollNavigating } from "@/composables/usePageScroll";
-import {
-  beginRouteLoading,
-  endRouteLoading
-} from "@/composables/useNavigationProgress";
 import ClientShell from "@/layouts/ClientShell.vue";
 import AdminShell from "@/layouts/AdminShell.vue";
+import LoginPage from "@/pages/LoginPage.vue";
+import ProfileCompletePage from "@/pages/ProfileCompletePage.vue";
 import HomePage from "@/pages/HomePage.vue";
 import ExpertsPage from "@/pages/ExpertsPage.vue";
+import ExpertDetailPage from "@/pages/ExpertDetailPage.vue";
+import ThemesPage from "@/pages/ThemesPage.vue";
+import ThemeDetailPage from "@/pages/ThemeDetailPage.vue";
+import BookingPage from "@/pages/BookingPage.vue";
 import AppointmentsPage from "@/pages/AppointmentsPage.vue";
+import AppointmentDetailPage from "@/pages/AppointmentDetailPage.vue";
+import DemandsPage from "@/pages/DemandsPage.vue";
+import DemandNewPage from "@/pages/DemandNewPage.vue";
+import DemandDetailPage from "@/pages/DemandDetailPage.vue";
 import MePage from "@/pages/MePage.vue";
+import ProfilePage from "@/pages/ProfilePage.vue";
+import MarketingPage from "@/pages/MarketingPage.vue";
 import AdminLoginPage from "@/pages/AdminLoginPage.vue";
 import AdminAppointmentsPage from "@/pages/admin/AdminAppointmentsPage.vue";
+import AdminAppointmentDetailPage from "@/pages/admin/AdminAppointmentDetailPage.vue";
 import AdminDemandsPage from "@/pages/admin/AdminDemandsPage.vue";
+import AdminDemandDetailPage from "@/pages/admin/AdminDemandDetailPage.vue";
 import AdminSlotsPage from "@/pages/admin/AdminSlotsPage.vue";
 import AdminExpertsPage from "@/pages/admin/AdminExpertsPage.vue";
+import AdminExpertEditorPage from "@/pages/admin/AdminExpertEditorPage.vue";
 import AdminThemesPage from "@/pages/admin/AdminThemesPage.vue";
+import AdminThemeEditorPage from "@/pages/admin/AdminThemeEditorPage.vue";
 import AdminTemplatesPage from "@/pages/admin/AdminTemplatesPage.vue";
 import AdminMarketingPage from "@/pages/admin/AdminMarketingPage.vue";
 import AdminHospitalsPage from "@/pages/admin/AdminHospitalsPage.vue";
+import AdminAccountsPage from "@/pages/admin/AdminAccountsPage.vue";
 import AdminInstitutionsPage from "@/pages/admin/AdminInstitutionsPage.vue";
 import AdminLogsPage from "@/pages/admin/AdminLogsPage.vue";
+import AdminManagePage from "@/pages/admin/AdminManagePage.vue";
+import AdminMePage from "@/pages/admin/AdminMePage.vue";
 
 const routes = [
   {
     path: "/login",
     name: "Login",
-    component: () => import("@/pages/LoginPage.vue"),
+    component: LoginPage,
     meta: { title: "机构登录" }
   },
   {
     path: "/profile/complete",
     name: "ProfileComplete",
-    component: () => import("@/pages/ProfileCompletePage.vue"),
+    component: ProfileCompletePage,
     meta: { title: "完善企业资料", requireClient: true }
   },
   {
@@ -53,54 +68,53 @@ const routes = [
       {
         path: "experts/:id",
         name: "ExpertDetail",
-        component: () => import("@/pages/ExpertDetailPage.vue"),
+        component: ExpertDetailPage,
         meta: { hideTopbar: true, hideTabbar: true }
       },
       {
         path: "themes",
         name: "Themes",
-        component: () => import("@/pages/ThemesPage.vue")
+        component: ThemesPage
       },
       {
         path: "themes/:month",
         name: "ThemeDetail",
-        component: () => import("@/pages/ThemeDetailPage.vue"),
+        component: ThemeDetailPage,
         meta: { hideTopbar: true, hideTabbar: true }
       },
       {
         path: "booking",
         name: "Booking",
-        component: () => import("@/pages/BookingPage.vue"),
+        component: BookingPage,
         meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "appointments",
         name: "Appointments",
-        component: AppointmentsPage,
-        meta: { requireClient: true }
+        component: AppointmentsPage
       },
       {
         path: "appointments/:id",
         name: "AppointmentDetail",
-        component: () => import("@/pages/AppointmentDetailPage.vue"),
+        component: AppointmentDetailPage,
         meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "demands",
         name: "Demands",
-        component: () => import("@/pages/DemandsPage.vue"),
+        component: DemandsPage,
         meta: { requireClient: true }
       },
       {
         path: "demands/new",
         name: "DemandNew",
-        component: () => import("@/pages/DemandNewPage.vue"),
+        component: DemandNewPage,
         meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
         path: "demands/:id",
         name: "DemandDetail",
-        component: () => import("@/pages/DemandDetailPage.vue"),
+        component: DemandDetailPage,
         meta: { requireClient: true, hideTopbar: true, hideTabbar: true }
       },
       {
@@ -111,13 +125,13 @@ const routes = [
       {
         path: "profile",
         name: "Profile",
-        component: () => import("@/pages/ProfilePage.vue"),
+        component: ProfilePage,
         meta: { requireClient: true }
       },
       {
         path: "marketing",
         name: "Marketing",
-        component: () => import("@/pages/MarketingPage.vue"),
+        component: MarketingPage,
         meta: { requireClient: true }
       }
     ]
@@ -145,7 +159,7 @@ const routes = [
       {
         path: "appointments/:id",
         name: "AdminAppointmentDetail",
-        component: () => import("@/pages/admin/AdminAppointmentDetailPage.vue")
+        component: AdminAppointmentDetailPage
       },
       {
         path: "demands",
@@ -155,7 +169,7 @@ const routes = [
       {
         path: "demands/:id",
         name: "AdminDemandDetail",
-        component: () => import("@/pages/admin/AdminDemandDetailPage.vue")
+        component: AdminDemandDetailPage
       },
       {
         path: "slots",
@@ -170,12 +184,12 @@ const routes = [
       {
         path: "experts/new",
         name: "AdminExpertNew",
-        component: () => import("@/pages/admin/AdminExpertEditorPage.vue")
+        component: AdminExpertEditorPage
       },
       {
         path: "experts/:id/edit",
         name: "AdminExpertEdit",
-        component: () => import("@/pages/admin/AdminExpertEditorPage.vue")
+        component: AdminExpertEditorPage
       },
       {
         path: "themes",
@@ -185,7 +199,7 @@ const routes = [
       {
         path: "themes/:id",
         name: "AdminThemeEditor",
-        component: () => import("@/pages/admin/AdminThemeEditorPage.vue")
+        component: AdminThemeEditorPage
       },
       {
         path: "templates",
@@ -206,7 +220,7 @@ const routes = [
       {
         path: "accounts",
         name: "AdminAccounts",
-        component: () => import("@/pages/admin/AdminAccountsPage.vue")
+        component: AdminAccountsPage
       },
       {
         path: "institutions",
@@ -223,12 +237,12 @@ const routes = [
       {
         path: "manage",
         name: "AdminManage",
-        component: () => import("@/pages/admin/AdminManagePage.vue")
+        component: AdminManagePage
       },
       {
         path: "me",
         name: "AdminMe",
-        component: () => import("@/pages/admin/AdminMePage.vue")
+        component: AdminMePage
       }
     ]
   },
@@ -250,7 +264,6 @@ const router = createRouter({
 });
 
 router.beforeEach((to) => {
-  beginRouteLoading();
   setPageScrollNavigating(true);
   const session = useSessionStore();
   if (to.meta.requireClient && !session.isClientLoggedIn) {
@@ -277,11 +290,6 @@ router.beforeEach((to) => {
 
 router.afterEach(() => {
   setPageScrollNavigating(false);
-  endRouteLoading();
-});
-
-router.onError(() => {
-  endRouteLoading();
 });
 
 router.afterEach((to) => {

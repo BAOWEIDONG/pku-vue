@@ -28,7 +28,12 @@ const booking = useBookingStore();
 const session = useSessionStore();
 
 const tabs = computed(() => {
-  const orders = booking.adminAppointments({ status: "pending" }).length;
+  const orders = booking
+    .adminAppointments()
+    .filter(
+      (item) =>
+        !["confirmed", "completed", "cancelled"].includes(item.status)
+    ).length;
   const demands = booking.adminDemands({ status: "pending" }).length;
   return [
     { label: "工作台", icon: "chart", to: "/admin" },

@@ -3,7 +3,7 @@
     <div class="coverage-picker__chips">
       <span v-for="item in modelValue" :key="item">
         <AppIcon name="location" :size="13" />
-        {{ item }}
+        {{ formatLabel(item) }}
         <button type="button" aria-label="移除" @click="remove(item)">
           <AppIcon name="x" :size="12" />
         </button>
@@ -21,7 +21,7 @@
       <label class="form-select">
         <select v-model="city" :disabled="!province">
           <option value="" disabled>选择城市</option>
-          <option value="__province__">全省 / 直辖市</option>
+          <option value="__province__">全省（{{ province || "当前省" }}）</option>
           <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
         </select>
         <AppIcon name="chevronDown" :size="14" />
@@ -32,8 +32,9 @@
     </div>
     <div class="coverage-picker__quick">
       <button type="button" class="chip" @click="setNationwide">全国</button>
-      <button type="button" class="chip" @click="addProvince">当前省</button>
-      <small>履约地支持多选，专家展示与预约会严格按城市匹配。</small>
+      <button type="button" class="chip" @click="addProvince">添加当前省（全省）</button>
+      <button type="button" class="chip" @click="emit('update:modelValue', [])">清空</button>
+      <small>支持多选城市或整个省份；选择全省后，该省所有城市都会匹配。</small>
     </div>
   </div>
 </template>
@@ -44,12 +45,20 @@ import { getChinaCities } from "@/data/bootstrap";
 import AppIcon from "./AppIcon.vue";
 
 const props = defineProps({
-  modelValue: { type: Array, default: () => [] }
+  modelValue: { type: Array, default: () => [] },
+  defaultProvince: { type: String, default: "" }
 });
 const emit = defineEmits(["update:modelValue"]);
 const data = getChinaCities();
 const provinces = Object.keys(data);
-const province = ref(provinces[0] || "");
+const initialProvince = provinces.includes(props.defaultProvince)
+  ? props.defaultProvince
+  : provinces.find(
+      (item) =>
+        item === `${props.defaultProvince}市` ||
+        item.startsWith(props.defaultProvince.replace(/[省市]$/, ""))
+    ) || provinces[0] || "";
+const province = ref(initialProvince);
 const city = ref(data[province.value]?.[0] || "");
 const cities = computed(() => data[province.value] || []);
 
@@ -81,5 +90,9 @@ function remove(value) {
     "update:modelValue",
     props.modelValue.filter((item) => item !== value)
   );
+}
+
+function formatLabel(value) {
+  return provinces.includes(value) ? `${value}（全省）` : value;
 }
 </script>
