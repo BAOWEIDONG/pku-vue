@@ -1,164 +1,194 @@
 <template>
-  <div class="screen admin-slots-page">
-    <PageHeader
-      title="号源配置"
-      eyebrow="按专家 × 整天配置"
-      subtitle="点击日期循环调整 0–3，支持统一保存与跨专家批量设置"
-      :back="false"
-    />
-    <section class="slot-configurator section-gutter">
-      <div class="slot-step">
-        <span>1</span>
-        <div>
-          <strong>选择医院与专家</strong>
-          <p>每家医院运营只能维护本院专家号源</p>
-        </div>
-      </div>
-      <div class="slot-control-grid">
-        <label v-if="session.isSuperadmin" class="form-field">
-          <span>履约医院</span>
-          <span class="form-select">
-            <select v-model="hospitalId" @change="onHospitalChange">
-              <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
-        </label>
-        <label class="form-field">
-          <span>专家</span>
-          <span class="form-select">
-            <select v-model="expertId">
-              <option v-for="item in experts" :key="item.id" :value="item.id">
-                {{ item.name }} · {{ tierMeta(item.tier).short }} · {{ item.dept }}
-              </option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
-        </label>
-      </div>
-    </section>
+  <div class="admin-slots-page slot-content">
+    <div v-if="session.isSuperadmin" class="admin-scope">
+      <label><AppIcon name="building" :size="13" /> 医院范围</label>
+      <select :value="hospitalId" @change="onHospitalChange">
+        <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
+          {{ item.name }}
+        </option>
+      </select>
+    </div>
 
-    <section class="slot-configurator section-gutter">
-      <div class="slot-step">
-        <span>2</span>
-        <div>
-          <strong>选择月份</strong>
-          <p>活动时间默认一整天，不需要配置上午/下午</p>
-        </div>
-      </div>
-      <div class="slot-month-rail no-edge-clip">
-        <button
-          v-for="item in monthOptions"
-          :key="item.value"
-          type="button"
-          :class="{ 'is-active': month === item.value }"
-          @click="month = item.value"
-        >
-          {{ item.label }}
-          <small>{{ monthAvailable(item.value) }} 天有号</small>
-        </button>
-      </div>
-    </section>
+    <div v-if="!experts.length" class="empty-state">
+      <span class="empty-state__icon"><AppIcon name="clock" :size="26" /></span>
+      <h3>暂无专家</h3>
+      <p>请先在“专家”中新增本院专家。</p>
+    </div>
 
-    <section class="slot-configurator section-gutter">
-      <div class="slot-step is-row">
-        <span>3</span>
-        <div>
-          <strong>配置每日数量</strong>
-          <p>点击日期数字循环切换；有预约的日期不能调到已预约数量以下</p>
+    <template v-else>
+      <section class="slot-doctor-rail">
+        <div class="slot-doctor-rail__head">
+          <h3><AppIcon name="users" :size="15" /> 专家排班</h3>
+          <span>{{ experts.length }} 位专家 · 点击快速切换</span>
         </div>
-        <button type="button" class="text-link" @click="batchOpen = true">跨专家批量</button>
-      </div>
-      <div class="slot-quick-bar">
-        <label>
-          数量
-          <input v-model.number="quickCapacity" type="number" min="0" max="9" />
-        </label>
-        <button type="button" @click="applyRule('weekdays')">工作日</button>
-        <button type="button" @click="applyRule('all')">全月</button>
-        <button type="button" @click="applyRule('weekends')">周末</button>
-        <button type="button" class="is-danger" @click="applyRule('clear')">清空</button>
-      </div>
-      <div class="slot-legend">
-        <span><i class="is-empty"></i>0</span>
-        <span><i class="is-one"></i>1</span>
-        <span><i class="is-two"></i>2</span>
-        <span><i class="is-three"></i>3+</span>
-        <em>括号内为已预约</em>
-      </div>
-      <div class="slot-calendar-head">
-        <span v-for="day in ['一', '二', '三', '四', '五', '六', '日']" :key="day">周{{ day }}</span>
-      </div>
-      <div class="slot-calendar">
-        <button
-          v-for="cell in calendarCells"
-          :key="cell.date || cell.blank"
-          type="button"
-          :disabled="!cell.date || cell.past"
-          :class="[
-            cell.date ? slotClass(cell.value) : 'is-blank',
-            { 'is-today': cell.date === today, 'is-past': cell.past }
-          ]"
-          @click="cycle(cell)"
-        >
-          <template v-if="cell.date">
-            <strong>{{ cell.day }}</strong>
-            <span>{{ cell.value }}</span>
-            <small v-if="cell.booked">({{ cell.booked }})</small>
-            <i v-if="cell.pending" class="slot-pending-dot"></i>
-          </template>
-        </button>
-      </div>
-      <div class="slot-summary-bar">
-        <div>
-          <small>当前专家 / 本月</small>
-          <strong>{{ monthCapacity }} 个号源 · {{ pendingCount }} 处未保存</strong>
+        <div class="slot-doctor-rail__scroller">
+          <button
+            v-for="doctor in experts"
+            :key="doctor.id"
+            type="button"
+            class="slot-doctor-chip"
+            :class="{ 'is-active': doctor.id === expertId }"
+            @click="expertId = doctor.id"
+          >
+            <img :src="expertAvatarUrl(doctor)" :alt="doctor.name" loading="lazy" />
+            <span>
+              <strong>{{ doctor.name }}</strong>
+              <small>{{ tierTitle(doctor.tier) }} · {{ availableDays(doctor) }} 个可约日</small>
+            </span>
+            <i>
+              <AppIcon :name="doctor.id === expertId ? 'check' : 'chevronRight'" :size="11" />
+            </i>
+          </button>
         </div>
-        <button type="button" class="btn btn--primary" :disabled="pendingCount === 0" @click="saveAll">
-          统一保存
-          <AppIcon name="check" :size="16" />
-        </button>
-      </div>
-    </section>
+      </section>
 
-    <BottomSheet
-      v-model="batchOpen"
-      title="跨专家批量配置"
-      eyebrow="一次设置多位专家"
-      subtitle="仅修改当前月份；保存后日历即时更新"
-    >
-      <div class="batch-expert-list">
-        <label v-for="item in experts" :key="item.id">
-          <input v-model="batchExpertIds" type="checkbox" :value="item.id" />
+      <div v-if="selectedExpert" class="slot-doctor-card">
+        <img :src="expertAvatarUrl(selectedExpert)" :alt="selectedExpert.name" />
+        <div>
+          <strong>{{ selectedExpert.name }} · {{ tierTitle(selectedExpert.tier) }}</strong>
           <span>
-            <strong>{{ item.name }}</strong>
-            <small>{{ tierMeta(item.tier).short }} · {{ item.dept }}</small>
+            <strong class="hospital-name">{{ selectedExpert.hospital }}</strong>
+            · {{ selectedExpert.deptTitle }}
           </span>
-        </label>
+          <small>提前 {{ selectedExpert.leadDays }} 天申请 · 按整天配置，不区分时段</small>
+        </div>
+        <select v-model="expertId" aria-label="切换专家">
+          <option v-for="item in experts" :key="item.id" :value="item.id">
+            {{ item.name }} · {{ item.deptTitle }}
+          </option>
+        </select>
       </div>
-      <div class="form-grid-2">
-        <label class="form-field">
-          <span>每日数量</span>
-          <input v-model.number="batchCapacity" type="number" min="0" max="9" />
-        </label>
-        <label class="form-field">
-          <span>应用日期</span>
-          <span class="form-select">
+
+      <section class="batch-card slot-batch-card">
+        <div class="batch-card__head">
+          <h3><AppIcon name="sparkles" :size="15" /> 批量设置可约日</h3>
+          <span>先加入草稿，最后在页面底部统一保存</span>
+        </div>
+        <div class="slot-batch-steps">
+          <span><i>1</i>选专家</span>
+          <span><i>2</i>填范围</span>
+          <span><i>3</i>点日期微调</span>
+          <span><i>4</i>统一保存</span>
+        </div>
+        <div class="field">
+          <label>快捷范围 <span>只调整日期，不会立即保存</span></label>
+          <div class="batch-card__presets slot-range-presets">
+            <button type="button" @click="quickRange(7)">未来 7 天</button>
+            <button type="button" @click="quickRange(14)">未来 14 天</button>
+            <button type="button" @click="quickRange(30)">未来 30 天</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>开始日期</label>
+            <input v-model="batchFrom" type="date" />
+          </div>
+          <div class="field">
+            <label>结束日期</label>
+            <input v-model="batchTo" type="date" />
+          </div>
+        </div>
+        <div class="field">
+          <label>每周可约日</label>
+          <div class="weekday-chips">
+            <button
+              v-for="(label, index) in weekLabels"
+              :key="label"
+              type="button"
+              :class="{ 'is-active': batchWeekdays.includes(index) }"
+              @click="toggleWeekday(index)"
+            >
+              {{ label }}
+            </button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>每日号源</label>
+            <input v-model.number="batchCapacity" type="number" inputmode="numeric" min="0" max="30" />
+          </div>
+          <div class="field">
+            <label>设置给谁</label>
             <select v-model="batchScope">
-              <option value="weekdays">仅工作日</option>
-              <option value="all">全月日期</option>
-              <option value="weekends">仅周末</option>
+              <option value="one">当前专家</option>
+              <option value="hospital">本院全部专家</option>
             </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
-        </label>
+          </div>
+        </div>
+        <div class="slot-batch-summary">
+          <AppIcon name="alert" :size="13" />
+          <span>{{ batchSummary }}</span>
+        </div>
+        <button class="btn btn--soft btn--block" type="button" @click="applyBatch">
+          <AppIcon name="plus" :size="14" />
+          加入待保存
+        </button>
+        <p class="batch-card__hint">
+          号源数不会低于已预约人数；早于专家提前预约周期的日期会自动跳过。批量加入后仍可点日历中的某一天单独微调。
+        </p>
+      </section>
+
+      <div class="slot-month-nav">
+        <button class="icon-button" type="button" aria-label="上个月" @click="shiftMonth(-1)">
+          <AppIcon name="chevronLeft" :size="16" />
+        </button>
+        <strong>{{ monthLabel }}</strong>
+        <button class="icon-button" type="button" aria-label="下个月" @click="shiftMonth(1)">
+          <AppIcon name="chevronRight" :size="16" />
+        </button>
       </div>
-      <p class="detail-note">批量操作先写入待保存草稿，仍需点击页面底部“统一保存”才会持久化。</p>
-      <template #footer>
-        <button type="button" class="btn btn--ghost" @click="batchOpen = false">取消</button>
-        <button type="button" class="btn btn--primary" @click="applyBatch">加入批量草稿</button>
-      </template>
-    </BottomSheet>
+
+      <div class="slot-calendar">
+        <div class="slot-weekdays">
+          <span v-for="day in weekLabels" :key="day">{{ day }}</span>
+        </div>
+        <div class="slot-grid">
+          <span v-for="blank in leadingBlanks" :key="`blank-${blank}`" class="slot-cell is-blank"></span>
+          <button
+            v-for="cell in calendarCells"
+            :key="cell.date"
+            class="slot-cell"
+            :class="{
+              'has-capacity': cell.value > 0,
+              'is-off': cell.value <= 0,
+              'is-today': cell.date === today,
+              'is-past': cell.past,
+              'is-lead': cell.beforeLead,
+              'is-changed': cell.changed,
+              'is-manual': cell.booked > 0
+            }"
+            type="button"
+            :disabled="cell.past || cell.beforeLead"
+            @click="cycle(cell)"
+          >
+            <span class="slot-cell__day">{{ cell.day }}</span>
+            <strong>{{ cell.value ? cell.value : "—" }}</strong>
+            <small>
+              {{ cell.beforeLead ? "未到预约期" : cell.booked ? `已约 ${cell.booked}` : "可约" }}
+            </small>
+          </button>
+        </div>
+      </div>
+      <p class="slot-legend">
+        <i class="is-open"></i> 可配置
+        <i class="is-full"></i> 已有预约
+        <i class="is-manual"></i> 人工占用
+        <i class="is-changed"></i> 本次修改
+        <i class="is-lead"></i> 未到预约周期
+      </p>
+    </template>
+
+    <div class="slot-savebar">
+      <span>{{ pendingCount ? `${pendingCount} 处修改未保存` : "暂无修改" }}</span>
+      <div>
+        <button class="btn btn--ghost btn--sm" type="button" :disabled="!pendingCount" @click="resetDraft">
+          重置
+        </button>
+        <button class="btn btn--primary btn--sm" type="button" :disabled="!pendingCount" @click="saveAll">
+          统一保存
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -168,92 +198,95 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
-import { isoDate, monthDates } from "@/utils/date";
+import { isoDate } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
+import { expertAvatarUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
-import BottomSheet from "@/components/BottomSheet.vue";
 
 const catalog = useCatalogStore();
 const booking = useBookingStore();
 const session = useSessionStore();
 const ui = useUiStore();
+const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
+const today = isoDate(new Date());
 const hospitalId = ref(
   session.isSuperadmin
     ? catalog.currentHospital?.id || catalog.activeHospitals[0]?.id || ""
     : session.adminHospitalId
 );
 const expertId = ref("");
-const month = ref(new Date().getMonth() + 1);
-const quickCapacity = ref(1);
+const month = ref(today.slice(0, 7));
 const drafts = reactive({});
-const batchOpen = ref(false);
-const batchExpertIds = ref([]);
+const batchFrom = ref("");
+const batchTo = ref("");
+const batchWeekdays = ref([1, 2, 3, 4, 5]);
 const batchCapacity = ref(1);
-const batchScope = ref("weekdays");
-const today = isoDate(new Date());
+const batchScope = ref("one");
+
 const experts = computed(() =>
   catalog.publishedExperts
     .filter((expert) => expert.hospitalId === hospitalId.value)
-    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+    .sort((a, b) => {
+      const order = ["elite", "director", "specialist"];
+      return (
+        order.indexOf(a.tier) - order.indexOf(b.tier) ||
+        a.name.localeCompare(b.name, "zh-CN")
+      );
+    })
 );
 const selectedExpert = computed(() => catalog.expertById(expertId.value));
-const monthOptions = computed(() => {
-  const now = new Date();
-  return Array.from({ length: 12 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() + index, 1);
-    return {
-      value: date.getMonth() + 1,
-      year: date.getFullYear(),
-      label: `${date.getMonth() + 1}月`
-    };
-  });
-});
-const selectedMonthOption = computed(
-  () =>
-    monthOptions.value.find((item) => item.value === month.value) ||
-    monthOptions.value[0]
+const monthParts = computed(() => month.value.split("-").map(Number));
+const year = computed(() => monthParts.value[0]);
+const monthNumber = computed(() => monthParts.value[1]);
+const monthLabel = computed(() => `${year.value} 年 ${monthNumber.value} 月`);
+const leadingBlanks = computed(
+  () => new Date(year.value, monthNumber.value - 1, 1, 12).getDay()
 );
 const calendarCells = computed(() => {
-  if (!expertId.value) return [];
-  const dates = monthDates(
-    month.value,
-    selectedMonthOption.value?.year
-  );
-  const firstDay = new Date(`${dates[0]}T00:00:00`).getDay();
-  const leading = firstDay === 0 ? 6 : firstDay - 1;
-  const cells = Array.from({ length: leading }, (_, index) => ({
-    blank: `blank-${index}`
-  }));
-  dates.forEach((date) => {
-    const pendingValue = drafts[expertId.value]?.[date];
-    const value =
-      pendingValue !== undefined
-        ? Number(pendingValue)
-        : Number(catalog.slots[expertId.value]?.[date] || 0);
-    cells.push({
+  if (!selectedExpert.value) return [];
+  const days = new Date(year.value, monthNumber.value, 0, 12).getDate();
+  const leadDate = leadDateFor(selectedExpert.value);
+  return Array.from({ length: days }, (_, index) => {
+    const day = index + 1;
+    const date = `${year.value}-${String(monthNumber.value).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const base = baseValue(expertId.value, date);
+    const value = draftValue(expertId.value, date);
+    return {
       date,
-      day: Number(date.slice(8, 10)),
+      day,
       value,
       booked: booking.bookedCount(expertId.value, date),
       past: date < today,
-      pending: pendingValue !== undefined
+      beforeLead: date < leadDate,
+      changed: value !== base
+    };
+  });
+});
+const pendingCount = computed(() => {
+  let total = 0;
+  Object.entries(drafts).forEach(([doctorId, dates]) => {
+    Object.entries(dates || {}).forEach(([date, value]) => {
+      if (Number(value) !== baseValue(doctorId, date)) total += 1;
     });
   });
-  return cells;
+  return total;
 });
-const pendingCount = computed(() =>
-  Object.values(drafts).reduce(
-    (sum, map) => sum + Object.keys(map || {}).length,
-    0
-  )
-);
-const monthCapacity = computed(() =>
-  calendarCells.value.reduce(
-    (sum, cell) => sum + (cell.date ? Number(cell.value || 0) : 0),
-    0
-  )
-);
+const batchSummary = computed(() => {
+  const scopeLabel =
+    batchScope.value === "hospital"
+      ? "本院全部专家"
+      : `当前专家 · ${selectedExpert.value?.name || ""}`;
+  const weekdayText = batchWeekdays.value.length
+    ? batchWeekdays.value
+        .slice()
+        .sort((a, b) => a - b)
+        .map((day) => weekLabels[day])
+        .join("、")
+    : "未选择";
+  return `${scopeLabel} · 每周 ${weekdayText} · 每日 ${batchCapacity.value} 个 · ${
+    batchFrom.value || "未选"
+  } 至 ${batchTo.value || "未选"}`;
+});
 
 watch(
   experts,
@@ -266,23 +299,73 @@ watch(
   { immediate: true }
 );
 
-function onHospitalChange() {
+watch(
+  selectedExpert,
+  (doctor) => {
+    if (!doctor) return;
+    const lead = leadDateFor(doctor);
+    month.value = lead.slice(0, 7);
+    if (!batchFrom.value) batchFrom.value = lead;
+    if (!batchTo.value) batchTo.value = addDays(lead, 30);
+  },
+  { immediate: true }
+);
+
+function tierTitle(tier) {
+  const meta = tierMeta(tier);
+  return meta.name.split(" · ")[1] || meta.short;
+}
+
+function addDays(value, count) {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() + count);
+  return isoDate(date);
+}
+
+function leadDateFor(doctor) {
+  const days = Math.max(
+    1,
+    Number(doctor.leadDays) || tierMeta(doctor.tier).leadDays
+  );
+  return addDays(today, days);
+}
+
+function availableDays(doctor) {
+  return catalog.availableDatesForExpert(doctor.id).length;
+}
+
+function baseValue(doctorId, date) {
+  return Number(catalog.slots[doctorId]?.[date] || 0);
+}
+
+function draftValue(doctorId, date) {
+  const value = drafts[doctorId]?.[date];
+  return value === undefined ? baseValue(doctorId, date) : Number(value);
+}
+
+function setDraft(doctorId, date, value) {
+  if (!drafts[doctorId]) drafts[doctorId] = {};
+  drafts[doctorId][date] = Math.max(0, Math.min(30, Number(value) || 0));
+}
+
+function onHospitalChange(event) {
+  hospitalId.value = event.target.value;
   expertId.value = "";
+  resetDraft();
+  catalog.setPreference({
+    hospitalId: hospitalId.value,
+    locationStatus: "manual"
+  });
 }
 
-function ensureDraft(key) {
-  if (!drafts[key]) drafts[key] = {};
-  return drafts[key];
-}
-
-function setDraft(key, date, value) {
-  ensureDraft(key)[date] = value;
+function shiftMonth(delta) {
+  const next = new Date(year.value, monthNumber.value - 1 + delta, 1, 12);
+  month.value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function cycle(cell) {
-  if (!cell.date || cell.past) return;
-  const max = 3;
-  const next = cell.value >= max ? 0 : cell.value + 1;
+  if (!cell.date || cell.past || cell.beforeLead) return;
+  const next = cell.value >= 3 ? 0 : cell.value + 1;
   if (next < cell.booked) {
     ui.toast(`该日已有 ${cell.booked} 个预约，数量不能低于已预约数`);
     return;
@@ -290,58 +373,65 @@ function cycle(cell) {
   setDraft(expertId.value, cell.date, next);
 }
 
-function targetDates(scope) {
-  return monthDates(
-    month.value,
-    selectedMonthOption.value?.year
-  ).filter((date) => {
-    if (date < today) return false;
-    const day = new Date(`${date}T00:00:00`).getDay();
-    if (scope === "weekdays") return day >= 1 && day <= 5;
-    if (scope === "weekends") return day === 0 || day === 6;
-    return true;
-  });
+function toggleWeekday(index) {
+  batchWeekdays.value = batchWeekdays.value.includes(index)
+    ? batchWeekdays.value.filter((item) => item !== index)
+    : [...batchWeekdays.value, index];
 }
 
-function applyRule(scope) {
-  if (!expertId.value) return;
-  const capacity = scope === "clear" ? 0 : Math.max(0, Number(quickCapacity.value) || 0);
-  const dates = targetDates(scope === "clear" ? "all" : scope);
-  for (const date of dates) {
-    if (booking.bookedCount(expertId.value, date) > capacity) {
-      ui.error(`${date} 已预约 ${booking.bookedCount(expertId.value, date)} 个，不能设为 ${capacity}`);
-      return;
-    }
-    setDraft(expertId.value, date, capacity);
-  }
-  ui.success("已加入草稿，请点击“统一保存”");
+function quickRange(days) {
+  const lead = leadDateFor(selectedExpert.value);
+  batchFrom.value = lead;
+  batchTo.value = addDays(lead, days);
+  month.value = lead.slice(0, 7);
 }
 
 function applyBatch() {
-  if (!batchExpertIds.value.length) {
-    ui.error("请选择至少一位专家。");
+  if (!batchFrom.value || !batchTo.value || batchFrom.value > batchTo.value) {
+    ui.error("请选择正确的日期范围。");
     return;
   }
-  const capacity = Math.max(0, Number(batchCapacity.value) || 0);
-  const dates = targetDates(batchScope.value);
-  for (const id of batchExpertIds.value) {
-    for (const date of dates) {
-      if (booking.bookedCount(id, date) > capacity) {
-        ui.error(
-          `${catalog.expertById(id)?.name || id} 在 ${date} 已预约 ${booking.bookedCount(
-            id,
-            date
-          )} 个，批量设置值过低。`
-        );
-        return;
+  if (!batchWeekdays.value.length) {
+    ui.error("请至少选择一个星期。");
+    return;
+  }
+  const capacity = Math.max(0, Math.min(30, Number(batchCapacity.value) || 0));
+  const doctors =
+    batchScope.value === "hospital" ? experts.value : [selectedExpert.value];
+  let applied = 0;
+  let adjusted = 0;
+  let skipped = 0;
+  for (const doctor of doctors) {
+    if (!doctor) continue;
+    const leadDate = leadDateFor(doctor);
+    const date = new Date(`${batchFrom.value}T12:00:00`);
+    const end = new Date(`${batchTo.value}T12:00:00`);
+    while (date <= end) {
+      if (batchWeekdays.value.includes(date.getDay())) {
+        const iso = isoDate(date);
+        if (iso < leadDate) {
+          skipped += 1;
+        } else {
+          const booked = booking.bookedCount(doctor.id, iso);
+          const value = Math.max(capacity, booked);
+          if (value !== capacity) adjusted += 1;
+          setDraft(doctor.id, iso, value);
+          applied += 1;
+        }
       }
+      date.setDate(date.getDate() + 1);
     }
   }
-  batchExpertIds.value.forEach((id) => {
-    dates.forEach((date) => setDraft(id, date, capacity));
-  });
-  batchOpen.value = false;
-  ui.success("已加入批量草稿，请统一保存");
+  month.value = batchFrom.value.slice(0, 7);
+  ui.success(
+    `已加入待保存：${doctors.length} 位专家、${applied} 个日期${
+      adjusted ? `，${adjusted} 天因已有预约自动抬高` : ""
+    }${skipped ? `，跳过 ${skipped} 个早于预约周期的日期` : ""}`
+  );
+}
+
+function resetDraft() {
+  Object.keys(drafts).forEach((key) => delete drafts[key]);
 }
 
 async function saveAll() {
@@ -362,29 +452,10 @@ async function saveAll() {
     ui.error(result.message || "号源保存失败，请稍后重试。");
     return;
   }
-  Object.keys(drafts).forEach((key) => delete drafts[key]);
-  const affected = Object.keys(catalog.slots).length;
-  ui.success(`号源已统一保存并更新日历（${affected} 位专家配置已同步）`);
+  resetDraft();
+  ui.success("号源已统一保存，并已更新日历。");
   booking.logOperation("号源保存", "管理员统一保存专家整天号源", {
     entityType: "slot"
   });
-}
-
-function monthAvailable(monthValue) {
-  if (!expertId.value) return 0;
-  const option = monthOptions.value.find((item) => item.value === monthValue);
-  return Object.entries(catalog.slots[expertId.value] || {}).filter(
-    ([date, count]) =>
-      Number(date.slice(5, 7)) === monthValue &&
-      (!option?.year || Number(date.slice(0, 4)) === option.year) &&
-      Number(count) > 0
-  ).length;
-}
-
-function slotClass(value) {
-  if (!value) return "is-empty";
-  if (value === 1) return "is-one";
-  if (value === 2) return "is-two";
-  return "is-three";
 }
 </script>

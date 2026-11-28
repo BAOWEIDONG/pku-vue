@@ -4,6 +4,8 @@
       <img
         :src="expertAvatarUrl(expert)"
         :alt="expert.name"
+        width="88"
+        height="118"
         loading="lazy"
         decoding="async"
       />

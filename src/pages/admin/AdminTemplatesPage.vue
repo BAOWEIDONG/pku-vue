@@ -1,106 +1,113 @@
 <template>
-  <div class="screen admin-templates-page">
-    <PageHeader
-      title="运营方案模版"
-      eyebrow="一键导入活动方案"
-      subtitle="模版仅填充院方字段；场地与详细地址仍由机构填写"
-      :back="false"
-    >
-      <template #actions>
-        <button type="button" class="icon-button" @click="openNew">
-          <AppIcon name="plus" :size="20" />
-        </button>
-      </template>
-    </PageHeader>
-    <div class="template-list section-gutter">
-      <article v-for="item in templates" :key="item.id" class="template-card">
-        <div class="template-card__head">
-          <span><AppIcon name="file" :size="20" /></span>
-          <div>
-            <strong>{{ item.name }}</strong>
-            <small>{{ item.hospitalId ? catalog.hospitalById(item.hospitalId)?.name : "平台通用" }}</small>
-          </div>
-          <button type="button" @click="edit(item)"><AppIcon name="edit" :size="17" /></button>
+  <div class="admin-templates-page">
+    <p class="admin-hint">
+      <AppIcon name="clipboard" :size="12" />
+      模版保存活动主题、服务类型、课题大纲、流程、项目组与确认说明；具体日期、地点和项目对接人按每场预约自动带入，场地与详细地址由机构填写。
+    </p>
+
+    <div class="plan-template-list">
+      <article v-for="item in templates" :key="item.id" class="plan-template-card">
+        <div class="plan-template-card__top">
+          <span>{{ item.serviceType || "讲座" }}</span>
+          <strong>{{ item.name }}</strong>
+          <small>更新于 {{ formatDateTime(item.updatedAt || item.createdAt) || "刚刚" }}</small>
         </div>
-        <p>{{ item.fields.activityTheme }}</p>
-        <div class="template-card__meta">
-          <span>活动时间：全天</span>
-          <span>{{ item.fields.team || "未设置项目组" }}</span>
+        <p v-if="item.fields.activityTheme" class="plan-template-card__topic">
+          <AppIcon name="sparkles" :size="12" />
+          {{ item.fields.activityTheme }}
+        </p>
+        <p class="plan-template-card__preview">
+          {{ preview(item.fields.outline || item.fields.agenda || item.fields.notes) }}
+        </p>
+        <div class="plan-template-card__meta">
+          <span><AppIcon name="users" :size="11" /> {{ item.fields.team || "未设置项目组" }}</span>
         </div>
-        <div class="template-card__actions">
-          <button type="button" @click="edit(item)">编辑</button>
-          <button type="button" class="is-danger" @click="remove(item)">删除</button>
+        <div class="plan-template-card__actions">
+          <button class="btn btn--ghost btn--sm" type="button" @click="edit(item)">
+            <AppIcon name="edit" :size="12" />
+            编辑
+          </button>
+          <button class="text-link text-link--danger" type="button" @click="remove(item)">
+            删除
+          </button>
         </div>
       </article>
     </div>
-    <EmptyState
-      v-if="!templates.length"
-      title="暂无方案模版"
-      description="新增模版后，医院运营在编辑活动方案时即可一键导入。"
-      icon="file"
-    />
+
+    <div v-if="!templates.length" class="empty-state">
+      <span class="empty-state__icon"><AppIcon name="clipboard" :size="26" /></span>
+      <h3>暂未配置方案模版</h3>
+      <p>新增后，运营人员在处理预约时可一键导入。</p>
+    </div>
+
     <BottomSheet v-model="editorOpen" :title="draft.id ? '编辑方案模版' : '新增方案模版'" eyebrow="院方运营自定义">
+      <div class="template-form-note">
+        <AppIcon name="clock" :size="13" />
+        活动时长统一按 1 天安排；模版不保存具体日期、地点与项目对接人，场地和详细地址由机构填写。
+      </div>
       <label class="form-field">
         <span>模版名称 <em>*</em></span>
-        <input v-model.trim="draft.name" placeholder="如：标准入企健康讲座" />
+        <input v-model.trim="draft.name" placeholder="如：标准讲座方案" />
       </label>
-      <label v-if="session.isSuperadmin" class="form-field">
-        <span>适用医院</span>
+      <label class="form-field">
+        <span>服务类型</span>
         <span class="form-select">
-          <select v-model="draft.hospitalId">
-            <option value="">平台通用</option>
-            <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
+          <select v-model="draft.serviceType">
+            <option v-for="service in services" :key="service.id" :value="service.id">{{ service.label }}</option>
           </select>
           <AppIcon name="chevronDown" :size="14" />
         </span>
       </label>
       <label class="form-field">
         <span>默认活动主题</span>
-        <input v-model.trim="draft.fields.activityTheme" />
+        <input v-model.trim="draft.fields.activityTheme" placeholder="可留空，导入后再按预约填写" />
       </label>
       <label class="form-field">
         <span>课题大纲</span>
-        <textarea v-model.trim="draft.fields.outline" rows="5"></textarea>
+        <textarea v-model.trim="draft.fields.outline" rows="5" placeholder="填写课题章节、重点内容与现场安排"></textarea>
       </label>
       <label class="form-field">
         <span>活动流程</span>
-        <textarea v-model.trim="draft.fields.agenda" rows="6"></textarea>
+        <textarea v-model.trim="draft.fields.agenda" rows="5" placeholder="填写签到、分享、问答、咨询等流程"></textarea>
       </label>
       <label class="form-field">
         <span>项目组成员</span>
-        <textarea v-model.trim="draft.fields.team" rows="3"></textarea>
+        <input v-model.trim="draft.fields.team" placeholder="如：院方项目负责人、现场执行" />
       </label>
       <label class="form-field">
-        <span>院方说明</span>
-        <textarea v-model.trim="draft.fields.notes" rows="3"></textarea>
+        <span>发给机构的确认说明</span>
+        <textarea v-model.trim="draft.fields.notes" rows="3" placeholder="填写需要机构确认的时间、场地、人数与注意事项"></textarea>
       </label>
       <template #footer>
         <button type="button" class="btn btn--ghost" @click="editorOpen = false">取消</button>
-        <button type="button" class="btn btn--primary" @click="save">保存模版</button>
+        <button type="button" class="btn btn--primary" @click="save">
+          保存模版
+          <AppIcon name="check" :size="14" />
+        </button>
       </template>
     </BottomSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { SERVICES } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
-import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
+import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
-import EmptyState from "@/components/EmptyState.vue";
 
 const booking = useBookingStore();
-const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
+const services = SERVICES;
 const editorOpen = ref(false);
-const draft = reactive({
+const emptyDraft = () => ({
   id: "",
   name: "",
+  serviceType: "讲座",
   hospitalId: session.isSuperadmin ? "" : session.adminHospitalId,
   fields: {
     activityTheme: "",
@@ -110,6 +117,7 @@ const draft = reactive({
     notes: ""
   }
 });
+const draft = reactive(emptyDraft());
 const templates = computed(() =>
   booking.planTemplates.filter(
     (item) =>
@@ -119,19 +127,13 @@ const templates = computed(() =>
   )
 );
 
+function preview(value) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  return text.length > 110 ? `${text.slice(0, 110)}…` : text || "暂未填写内容";
+}
+
 function openNew() {
-  Object.assign(draft, {
-    id: "",
-    name: "",
-    hospitalId: session.isSuperadmin ? "" : session.adminHospitalId,
-    fields: {
-      activityTheme: "",
-      outline: "",
-      agenda: "",
-      team: "",
-      notes: ""
-    }
-  });
+  Object.assign(draft, emptyDraft());
   editorOpen.value = true;
 }
 
@@ -177,4 +179,7 @@ async function remove(item) {
   }
   ui.success("模版已删除");
 }
+
+onMounted(() => window.addEventListener("admin:template-add", openNew));
+onUnmounted(() => window.removeEventListener("admin:template-add", openNew));
 </script>

@@ -14,7 +14,13 @@
           </button>
         </div>
         <div class="doctor-hero__person">
-          <img :src="expertDetailPhotoUrl(expert)" :alt="expert.name" decoding="async" />
+          <img
+            :src="expertDetailPhotoUrl(expert)"
+            :alt="expert.name"
+            width="100"
+            height="124"
+            decoding="async"
+          />
           <div>
             <h1>{{ expert.name }}</h1>
             <p>{{ expert.deptTitle || expert.dept }}</p>

@@ -75,7 +75,7 @@
           <input v-model.trim="form.deptTitle" placeholder="如：副院长、主任医师" />
         </label>
       </div>
-      <label class="form-field">
+      <div class="form-field">
         <span>服务类型 <em>*</em></span>
         <div class="service-checkbox-grid">
           <label v-for="item in SERVICES" :key="item.id" :class="{ 'is-active': form.services.includes(item.id) }">
@@ -84,7 +84,7 @@
             <span><strong>{{ item.label }}</strong><small>{{ item.desc }}</small></span>
           </label>
         </div>
-      </label>
+      </div>
       <label class="form-field">
         <span>预约提前期</span>
         <span class="form-select">

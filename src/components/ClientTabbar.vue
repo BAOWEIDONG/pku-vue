@@ -6,6 +6,7 @@
       :to="item.to"
       class="tabbar__item"
       :class="{ 'is-active': isActive(item) }"
+      @click="pending = item.to"
     >
       <span class="tabbar__icon">
         <AppIcon :name="item.icon" :size="23" :stroke-width="isActive(item) ? 2.2 : 1.9" />
@@ -17,7 +18,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useBookingStore } from "@/stores/booking";
 import { useSessionStore } from "@/stores/session";
@@ -26,6 +27,14 @@ import AppIcon from "./AppIcon.vue";
 const route = useRoute();
 const booking = useBookingStore();
 const session = useSessionStore();
+const pending = ref("");
+
+watch(
+  () => route.fullPath,
+  () => {
+    pending.value = "";
+  }
+);
 
 const tabs = computed(() => {
   const pending = session.isClientLoggedIn
@@ -48,7 +57,8 @@ const tabs = computed(() => {
 });
 
 function isActive(item) {
-  if (item.exact) return route.path === item.to;
-  return route.path === item.to || route.path.startsWith(`${item.to}/`);
+  const target = pending.value || route.path;
+  if (item.exact) return target === item.to;
+  return target === item.to || target.startsWith(`${item.to}/`);
 }
 </script>

@@ -1,47 +1,124 @@
 <template>
-  <div class="screen admin-hospitals-page">
-    <PageHeader
-      title="医院机构"
-      eyebrow="超级管理员 · 全量医院"
-      subtitle="维护医院名称、联系电话、地址与经纬度"
-      :back="false"
-    >
-      <template #actions>
-        <button type="button" class="icon-button" @click="openNew"><AppIcon name="plus" :size="20" /></button>
-      </template>
-    </PageHeader>
-    <div class="hospital-admin-list section-gutter">
-      <article v-for="item in catalog.activeHospitals" :key="item.id" class="hospital-admin-card">
+  <div class="admin-hospitals-page">
+    <section class="platform-admin-panel">
+      <div class="platform-admin-panel__head">
+        <div>
+          <span><AppIcon name="shield" :size="12" /> 平台权限</span>
+          <h2>超级管理员</h2>
+          <p>至少保留 1 个启用账号；当前 {{ activeSuperadmins }}/{{ superadmins.length }} 个可用</p>
+        </div>
+        <button class="btn btn--ghost btn--sm" type="button" @click="openAccountNew('superadmin')">
+          <AppIcon name="plus" :size="12" />
+          新增超管
+        </button>
+      </div>
+      <div class="platform-admin-list">
+        <button
+          v-for="account in superadmins"
+          :key="account.username"
+          class="platform-admin-row"
+          :class="{ 'is-disabled': account.active === false }"
+          type="button"
+          @click="openAccount(account)"
+        >
+          <span class="platform-admin-row__avatar">{{ initialOf(account.name) }}</span>
+          <span class="platform-admin-row__body">
+            <strong>
+              {{ account.name }}
+              <i class="role-tag" :class="account.active === false ? 'is-off' : 'role-tag--superadmin'">
+                {{ account.active === false ? "已停用" : "已启用" }}
+              </i>
+            </strong>
+            <small>{{ account.username }} · {{ account.phone }}</small>
+          </span>
+          <AppIcon name="chevronRight" :size="13" />
+        </button>
+        <div v-if="!superadmins.length" class="platform-admin-empty">
+          <AppIcon name="alert" :size="14" />
+          尚未配置超级管理员，请立即新增。
+        </div>
+      </div>
+    </section>
+
+    <div class="section-head section-head--admin hospital-account-section-head">
+      <div>
+        <h2>医院与运营账号</h2>
+        <p>点击账号直接编辑，账号随医院统一维护</p>
+      </div>
+      <span>{{ hospitals.length }} 家</span>
+    </div>
+
+    <div class="hospital-admin-list">
+      <article v-for="item in hospitals" :key="item.id" class="hospital-admin-card">
         <div class="hospital-admin-card__head">
           <div>
-            <strong>{{ item.name }}</strong>
-            <a :href="`tel:${item.contactPhone}`" class="hospital-phone-pill">
-              <AppIcon name="phone" :size="13" />
-              {{ item.contactPhone }}
-            </a>
+            <div class="hospital-admin-card__titleline">
+              <strong>{{ item.name }}</strong>
+              <button class="hospital-phone-chip" type="button" @click="edit(item)">
+                <AppIcon name="phone" :size="9" />
+                <span>{{ item.contactPhone || item.phone || "电话待配置" }}</span>
+                <AppIcon name="edit" :size="9" />
+              </button>
+            </div>
+            <span>{{ regionText(item) }}</span>
           </div>
-          <button type="button" class="icon-button" @click="edit(item)">
-            <AppIcon name="edit" :size="16" />
-          </button>
+          <span :class="operatorsOf(item.id).length ? 'is-on' : 'is-off'">
+            {{ operatorsOf(item.id).length ? "已配置运营" : "待配置运营" }}
+          </span>
         </div>
-        <p><AppIcon name="location" :size="14" />{{ item.province }} {{ item.city }} · {{ item.address }}</p>
-        <div class="hospital-admin-card__meta">
-          <span>经纬度 {{ item.lat }}, {{ item.lng }}</span>
-          <span>{{ expertCount(item.id) }} 位专家</span>
-          <em v-if="item.flagship">旗舰院区</em>
+        <div class="hospital-admin-card__stats">
+          <span><b>{{ expertCount(item.id) }}</b> 位专家</span>
+          <span><b>{{ pendingCount(item.id) }}</b> 待接单</span>
+        </div>
+        <div class="hospital-operator-list">
+          <button
+            v-for="account in operatorsOf(item.id)"
+            :key="account.username"
+            class="hospital-operator-row"
+            :class="{ 'is-disabled': account.active === false }"
+            type="button"
+            @click="openAccount(account)"
+          >
+            <span class="hospital-operator-row__avatar">{{ initialOf(account.name) }}</span>
+            <span class="hospital-operator-row__body">
+              <strong>
+                {{ account.name }}
+                <i class="role-tag" :class="account.active === false ? 'is-off' : 'role-tag--operator'">
+                  {{ account.active === false ? "已停用" : "运营" }}
+                </i>
+              </strong>
+              <small>{{ account.username }} · {{ account.phone }}</small>
+            </span>
+            <AppIcon name="edit" :size="12" />
+          </button>
+          <div v-if="!operatorsOf(item.id).length" class="hospital-operator-empty">
+            <AppIcon name="users" :size="14" />
+            <span>尚未分配运营人员，机构预约将无人接单</span>
+          </div>
+        </div>
+        <div class="hospital-admin-card__actions">
+          <button class="btn btn--ghost btn--sm" type="button" @click="edit(item)">
+            <AppIcon name="edit" :size="12" />
+            编辑医院资料
+          </button>
+          <button class="btn btn--ghost btn--sm" type="button" @click="openAccountNew('operator', item.id)">
+            <AppIcon name="plus" :size="12" />
+            添加运营账号
+          </button>
         </div>
       </article>
     </div>
-    <BottomSheet v-model="editorOpen" :title="draft.id ? '编辑医院' : '新增医院'" eyebrow="机构资料与定位">
+
+    <BottomSheet v-model="hospitalEditorOpen" :title="hospitalDraft.id ? '编辑医院' : '新增医院'" eyebrow="机构资料与定位">
       <label class="form-field">
         <span>医院全称 <em>*</em></span>
-        <input v-model.trim="draft.name" placeholder="请输入医院全称" />
+        <input v-model.trim="hospitalDraft.name" placeholder="请输入医院全称" />
       </label>
       <div class="form-grid-2">
         <label class="form-field">
           <span>省份 <em>*</em></span>
           <span class="form-select">
-            <select v-model="draft.province" @change="onProvinceChange">
+            <select v-model="hospitalDraft.province" @change="onProvinceChange">
               <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
             </select>
             <AppIcon name="chevronDown" :size="14" />
@@ -50,7 +127,7 @@
         <label class="form-field">
           <span>城市 <em>*</em></span>
           <span class="form-select">
-            <select v-model="draft.city">
+            <select v-model="hospitalDraft.city">
               <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
             </select>
             <AppIcon name="chevronDown" :size="14" />
@@ -59,48 +136,106 @@
       </div>
       <label class="form-field">
         <span>医院联系电话 <em>*</em></span>
-        <input v-model.trim="draft.contactPhone" type="tel" placeholder="如：010-69007777" />
+        <input v-model.trim="hospitalDraft.contactPhone" type="tel" placeholder="如：010-69007777" />
       </label>
       <label class="form-field">
         <span>详细地址 <em>*</em></span>
-        <textarea v-model.trim="draft.address" rows="3"></textarea>
+        <textarea v-model.trim="hospitalDraft.address" rows="3"></textarea>
       </label>
       <div class="form-grid-2">
         <label class="form-field">
           <span>纬度 <em>*</em></span>
-          <input v-model.number="draft.lat" type="number" step="0.000001" placeholder="如：40.100755" />
+          <input v-model.number="hospitalDraft.lat" type="number" step="0.000001" placeholder="如：40.100755" />
         </label>
         <label class="form-field">
           <span>经度 <em>*</em></span>
-          <input v-model.number="draft.lng" type="number" step="0.000001" placeholder="如：116.263899" />
+          <input v-model.number="hospitalDraft.lng" type="number" step="0.000001" placeholder="如：116.263899" />
         </label>
       </div>
-      <p class="detail-note">按要求不使用地图选点，直接填写经纬度即可。经纬度用于按定位计算医院距离和排序。</p>
+      <p class="detail-note">不使用地图选点，直接填写经纬度即可。经纬度用于按定位计算医院距离和排序。</p>
       <template #footer>
-        <button type="button" class="btn btn--ghost" @click="editorOpen = false">取消</button>
-        <button type="button" class="btn btn--primary" @click="save">保存医院</button>
+        <button type="button" class="btn btn--ghost" @click="hospitalEditorOpen = false">取消</button>
+        <button type="button" class="btn btn--primary" @click="saveHospital">保存医院</button>
+      </template>
+    </BottomSheet>
+
+    <BottomSheet v-model="accountEditorOpen" :title="accountDraft.isNew ? '新增院方账号' : '编辑院方账号'" eyebrow="角色与医院权限">
+      <div class="field">
+        <label>角色</label>
+        <div class="choice-grid">
+          <button
+            v-for="role in accountRoles"
+            :key="role.id"
+            class="choice-tile"
+            :class="{ 'is-active': accountDraft.role === role.id }"
+            type="button"
+            @click="accountDraft.role = role.id"
+          >
+            <strong>{{ role.label }}</strong>
+          </button>
+        </div>
+        <span class="field-help">{{ currentRoleDesc }}</span>
+      </div>
+      <label v-if="accountDraft.role === 'operator'" class="form-field">
+        <span>所属医院 <em>*</em></span>
+        <span class="form-select">
+          <select v-model="accountDraft.hospitalId">
+            <option v-for="item in hospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+          <AppIcon name="chevronDown" :size="14" />
+        </span>
+      </label>
+      <div class="form-grid-2">
+        <label class="form-field">
+          <span>登录账号 <em>*</em></span>
+          <input v-model.trim="accountDraft.username" :disabled="!accountDraft.isNew" />
+        </label>
+        <label class="form-field">
+          <span>登录密码 <em v-if="accountDraft.isNew">*</em></span>
+          <input v-model="accountDraft.password" type="text" :placeholder="accountDraft.isNew ? '至少 6 位' : '留空则不修改'" />
+        </label>
+      </div>
+      <div class="form-grid-2">
+        <label class="form-field">
+          <span>姓名 <em>*</em></span>
+          <input v-model.trim="accountDraft.name" />
+        </label>
+        <label class="form-field">
+          <span>手机号 <em>*</em></span>
+          <input v-model.trim="accountDraft.phone" type="tel" maxlength="11" />
+        </label>
+      </div>
+      <label class="switch-row">
+        <span><strong>启用账号</strong><small>停用后无法登录院方工作台</small></span>
+        <input v-model="accountDraft.active" type="checkbox" />
+      </label>
+      <template #footer>
+        <button type="button" class="btn btn--ghost" @click="accountEditorOpen = false">取消</button>
+        <button type="button" class="btn btn--primary" @click="saveAccount">保存账号</button>
       </template>
     </BottomSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { getChinaCities } from "@/data/bootstrap";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
+import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 
 const catalog = useCatalogStore();
 const booking = useBookingStore();
+const session = useSessionStore();
 const ui = useUiStore();
-const editorOpen = ref(false);
 const data = getChinaCities();
 const provinces = Object.keys(data);
-const draft = reactive({
+const hospitalEditorOpen = ref(false);
+const accountEditorOpen = ref(false);
+const hospitalDraft = reactive({
   id: "",
   name: "",
   province: "北京市",
@@ -110,14 +245,79 @@ const draft = reactive({
   lat: "",
   lng: ""
 });
-const cities = computed(() => data[draft.province] || []);
+const accountDraft = reactive({
+  isNew: true,
+  username: "",
+  password: "",
+  name: "",
+  phone: "",
+  role: "operator",
+  hospitalId: "",
+  active: true
+});
+const accountRoles = [
+  { id: "operator", label: "项目负责人", desc: "确认与跟进项目，维护本院号源、专家与方案。" },
+  { id: "superadmin", label: "超级管理员", desc: "拥有全局权限，可配置医院、账号与全部号源。" }
+];
+const cities = computed(() => data[hospitalDraft.province] || []);
+const hospitals = computed(() =>
+  catalog.hospitals.filter((item) => item.active !== false)
+);
+const superadmins = computed(() =>
+  session.adminAccounts
+    .filter((item) => item.role === "superadmin")
+    .sort(
+      (a, b) =>
+        Number(b.active !== false) - Number(a.active !== false) ||
+        a.name.localeCompare(b.name, "zh-CN")
+    )
+);
+const activeSuperadmins = computed(
+  () => superadmins.value.filter((item) => item.active !== false).length
+);
+const currentRoleDesc = computed(
+  () =>
+    accountRoles.find((item) => item.id === accountDraft.role)?.desc || ""
+);
+
+function operatorsOf(hospitalId) {
+  return session.adminAccounts
+    .filter(
+      (item) =>
+        item.role === "operator" && item.hospitalId === hospitalId
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+}
 
 function expertCount(id) {
   return catalog.publishedExperts.filter((item) => item.hospitalId === id).length;
 }
 
-function openNew() {
-  Object.assign(draft, {
+function pendingCount(id) {
+  return booking.appointments.filter(
+    (item) => item.hospitalId === id && item.status === "pending"
+  ).length;
+}
+
+function initialOf(name) {
+  return String(name || "?").slice(0, 1);
+}
+
+function regionText(item) {
+  if (!item.city || item.city === item.province) return item.province || "";
+  return `${item.province || ""} ${item.city}`;
+}
+
+function edit(item) {
+  Object.assign(hospitalDraft, {
+    ...item,
+    contactPhone: item.contactPhone || item.phone || ""
+  });
+  hospitalEditorOpen.value = true;
+}
+
+function openNewHospital() {
+  Object.assign(hospitalDraft, {
     id: "",
     name: "",
     province: "北京市",
@@ -127,41 +327,82 @@ function openNew() {
     lat: "",
     lng: ""
   });
-  editorOpen.value = true;
+  hospitalEditorOpen.value = true;
 }
 
-function edit(item) {
-  Object.assign(draft, {
-    ...item,
-    contactPhone: item.contactPhone || item.phone
+function openAccount(account) {
+  Object.assign(accountDraft, {
+    ...account,
+    password: "",
+    isNew: false
   });
-  editorOpen.value = true;
+  accountEditorOpen.value = true;
+}
+
+function openAccountNew(role, hospitalId = "") {
+  Object.assign(accountDraft, {
+    isNew: true,
+    username: "",
+    password: "",
+    name: "",
+    phone: "",
+    role,
+    hospitalId: hospitalId || hospitals.value[0]?.id || "",
+    active: true
+  });
+  accountEditorOpen.value = true;
 }
 
 function onProvinceChange() {
-  draft.city = cities.value[0] || "";
+  hospitalDraft.city = cities.value[0] || "";
 }
 
-async function save() {
-  if (!draft.name || !draft.contactPhone || !draft.address) {
+async function saveHospital() {
+  if (!hospitalDraft.name || !hospitalDraft.contactPhone || !hospitalDraft.address) {
     ui.error("请填写医院名称、联系电话和地址。");
     return;
   }
-  if (!draft.lat || !draft.lng) {
+  if (!hospitalDraft.lat || !hospitalDraft.lng) {
     ui.error("请填写医院经纬度。");
     return;
   }
-  const saved = await catalog.saveHospital(draft);
+  const saved = await catalog.saveHospital(hospitalDraft);
   if (!saved) {
     ui.error("医院资料保存失败，请稍后重试。");
     return;
   }
   booking.logOperation(
-    draft.id ? "编辑医院资料" : "新增医院",
+    hospitalDraft.id ? "编辑医院资料" : "新增医院",
     `${saved.name} · ${saved.contactPhone} · ${saved.lat},${saved.lng}`,
     { entityType: "hospital", entityId: saved.id }
   );
-  editorOpen.value = false;
-  ui.success(draft.id ? "医院资料已保存" : "医院已新增");
+  hospitalEditorOpen.value = false;
+  ui.success(hospitalDraft.id ? "医院资料已保存" : "医院已新增");
 }
+
+async function saveAccount() {
+  const result = await session.saveAdminAccount({
+    ...accountDraft,
+    hospitalId:
+      accountDraft.role === "superadmin" ? "" : accountDraft.hospitalId
+  });
+  if (!result.ok) {
+    ui.error(result.message);
+    return;
+  }
+  booking.logOperation(
+    accountDraft.isNew ? "新增院方账号" : "编辑院方账号",
+    `${result.account.name} · ${result.account.username}`,
+    { entityType: "admin_account", entityId: result.account.username }
+  );
+  accountEditorOpen.value = false;
+  ui.success("院方账号已保存");
+}
+
+onMounted(() => {
+  window.addEventListener("admin:hospital-add", openNewHospital);
+});
+onUnmounted(() => {
+  window.removeEventListener("admin:hospital-add", openNewHospital);
+});
 </script>

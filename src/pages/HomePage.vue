@@ -302,18 +302,17 @@ const metrics = computed(() => {
     topics: topics.length
   };
 });
-const nearbyExperts = computed(() =>
-  catalog
-    .filteredExperts({
-      scope: "nearby",
-      hospitalId: currentHospital.value?.id || "",
-      availability: "bookable"
-    })
-    .slice(0, 4)
+const nearbyBookableExperts = computed(() =>
+  catalog.filteredExperts({
+    scope: "nearby",
+    hospitalId: currentHospital.value?.id || "",
+    availability: "bookable"
+  })
 );
+const nearbyExperts = computed(() => nearbyBookableExperts.value.slice(0, 4));
 const nearbySummary = computed(
   () =>
-    `${currentHospital.value?.name || "就近医院"} · ${nearbyExperts.value.length} 位近期可约 · 专业医生优先`
+    `${currentHospital.value?.name || "就近医院"} · ${nearbyBookableExperts.value.length} 位近期可约 · 专业医生优先`
 );
 const tierCards = computed(() =>
   TIER_ORDER.map((id) => {
@@ -323,7 +322,7 @@ const tierCards = computed(() =>
     return {
       id,
       tag: tier.tag,
-      short: tier.short,
+      short: tier.name.split(" · ")[1] || tier.short,
       count: all.length,
       open,
       leadDays: tier.leadDays

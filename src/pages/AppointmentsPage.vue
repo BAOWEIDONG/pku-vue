@@ -143,7 +143,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { APPOINTMENT_STATUS, DEMAND_STATUS } from "@/constants";
+import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { formatDateZh } from "@/utils/date";
 import { usePageScroll } from "@/composables/usePageScroll";
@@ -162,12 +162,15 @@ const status = ref(
 );
 const appointments = computed(() => booking.clientAppointments);
 const demands = computed(() => booking.clientDemands);
-const filters = computed(() => [
+const filters = [
   { id: "all", label: "全部" },
-  ...Object.entries(APPOINTMENT_STATUS)
-    .filter(([id]) => id !== "cancelled")
-    .map(([id, meta]) => ({ id, label: meta.label }))
-]);
+  { id: "pending", label: "待接单" },
+  { id: "planning", label: "方案制作" },
+  { id: "review", label: "待确认" },
+  { id: "revision", label: "待修改" },
+  { id: "confirmed", label: "已确认" },
+  { id: "completed", label: "已完成" }
+];
 const filteredAppointments = computed(() =>
   appointments.value.filter(
     (item) => status.value === "all" || item.status === status.value

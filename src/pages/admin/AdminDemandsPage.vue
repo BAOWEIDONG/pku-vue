@@ -1,12 +1,32 @@
 <template>
-  <div class="screen admin-demand-list">
-    <PageHeader
-      title="提需池"
-      eyebrow="电话沟通 · 协调资源 · 匹配日期"
-      subtitle="集团企康办需求仅超级管理员可见"
-      :back="false"
-    />
-    <div class="filter-scroll filter-scroll--page admin-demand-filters">
+  <div class="admin-demand-list">
+    <div v-if="session.isSuperadmin" class="admin-scope">
+      <label><AppIcon name="building" :size="13" /> 医院范围</label>
+      <select :value="catalog.preferences.hospitalId" @change="pickHospital">
+        <option value="">全部医院</option>
+        <option v-for="hospital in catalog.activeHospitals" :key="hospital.id" :value="hospital.id">
+          {{ hospital.name }}
+        </option>
+      </select>
+    </div>
+    <div class="admin-stats admin-stats--three">
+      <div class="admin-stat">
+        <small>待联系</small>
+        <strong>{{ countBy("pending") }}</strong>
+        <span>需电话跟进</span>
+      </div>
+      <div class="admin-stat">
+        <small>已联系</small>
+        <strong>{{ countBy("contacted") }}</strong>
+        <span>沟通中</span>
+      </div>
+      <div class="admin-stat">
+        <small>已匹配</small>
+        <strong>{{ matchedCount }}</strong>
+        <span>含已生成预约</span>
+      </div>
+    </div>
+    <div class="filter-scroll filter-scroll--admin">
       <button
         v-for="item in filters"
         :key="item.id"
@@ -16,35 +36,40 @@
         @click="status = item.id"
       >
         {{ item.label }}
-        <span v-if="countFor(item.id)" class="chip__count">{{ countFor(item.id) }}</span>
       </button>
     </div>
-    <div v-if="demands.length" class="record-list section-gutter">
+    <div v-if="demands.length" class="admin-record-list">
       <article
         v-for="item in demands"
         :key="item.id"
-        class="record-card demand-admin-card"
+        class="admin-record"
         @click="router.push(`/admin/demands/${item.id}`)"
       >
-        <div class="record-card__head">
+        <div class="admin-record__top">
           <span class="status-pill" :class="statusOf(item).cls">{{ statusOf(item).label }}</span>
-          <small>{{ item.code }}</small>
+          <span>{{ formatDateTime(item.createdAt) }}</span>
         </div>
         <h3>{{ item.topic }}</h3>
-        <p class="admin-org">
-          <AppIcon name="building" :size="14" />
-          <strong>{{ item.orgName }}</strong>
-          <span>{{ item.contactName }}</span>
-        </p>
-        <div class="demand-admin-card__meta">
-          <span><AppIcon name="hospital" :size="13" />{{ item.targetHospitalName }}</span>
+        <div class="admin-record__tags">
           <span>{{ item.serviceType }}</span>
-          <span>{{ item.city }}</span>
-          <span>{{ item.estimatedPeople }} 人</span>
+          <span>{{ item.targetHospitalName }}</span>
+          <span>{{ item.participants || "人群待沟通" }}</span>
         </div>
-        <div class="record-card__foot">
-          <span><AppIcon name="phone" :size="13" />{{ item.contactPhone }}</span>
-          <em>{{ item.preferredMonth ? `${item.preferredMonth}月` : "时间待沟通" }}</em>
+        <div class="admin-record__info">
+          <span><AppIcon name="building" :size="12" />{{ item.orgName }}</span>
+          <span>
+            <AppIcon name="phone" :size="12" />
+            <a :href="`tel:${item.contactPhone}`" class="tel-link" @click.stop>
+              {{ item.contactPhone }}
+            </a>
+          </span>
+        </div>
+        <div class="admin-record__foot">
+          <span>
+            <AppIcon name="user" :size="12" />
+            {{ item.contactNote ? "已电话跟进" : "尚未联系" }}
+          </span>
+          <span>{{ item.code }} <AppIcon name="chevronRight" :size="12" /></span>
         </div>
       </article>
     </div>
@@ -62,14 +87,18 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
+import { useCatalogStore } from "@/stores/catalog";
+import { useSessionStore } from "@/stores/session";
+import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import EmptyState from "@/components/EmptyState.vue";
 
 defineOptions({ name: "AdminDemands" });
 
 const router = useRouter();
 const booking = useBookingStore();
+const catalog = useCatalogStore();
+const session = useSessionStore();
 const status = ref("all");
 const filters = [
   { id: "all", label: "全部" },
@@ -77,6 +106,7 @@ const filters = [
   { id: "contacted", label: "已联系" },
   { id: "matched", label: "已匹配" },
   { id: "converted", label: "已生成预约" },
+  { id: "cancelled", label: "已取消" },
   { id: "closed", label: "已关闭" }
 ];
 const allDemands = computed(() => booking.adminDemands());
@@ -85,10 +115,22 @@ const demands = computed(() =>
     (item) => status.value === "all" || item.status === status.value
   )
 );
+const matchedCount = computed(
+  () =>
+    allDemands.value.filter((item) =>
+      ["matched", "converted"].includes(item.status)
+    ).length
+);
 
-function countFor(id) {
-  if (id === "all") return allDemands.value.length;
+function countBy(id) {
   return allDemands.value.filter((item) => item.status === id).length;
+}
+
+function pickHospital(event) {
+  catalog.setPreference({
+    hospitalId: event.target.value,
+    locationStatus: "manual"
+  });
 }
 
 function statusOf(item) {

@@ -93,23 +93,6 @@
         </span>
         <AppIcon name="chevronRight" :size="15" />
       </RouterLink>
-      <button type="button" @click="openNotifications">
-        <span class="me-menu__icon"><AppIcon name="mail" :size="17" /></span>
-        <span>
-          <strong>通知消息</strong>
-          <small>{{ unread ? `${unread} 条未读提醒` : "暂无未读提醒" }}</small>
-        </span>
-        <i v-if="unread" class="me-menu__badge">{{ unread }}</i>
-        <AppIcon name="chevronRight" :size="15" />
-      </button>
-      <RouterLink to="/marketing">
-        <span class="me-menu__icon"><AppIcon name="image" :size="17" /></span>
-        <span>
-          <strong>展业物料</strong>
-          <small>下载分享宣传海报</small>
-        </span>
-        <AppIcon name="chevronRight" :size="15" />
-      </RouterLink>
       <a :href="hospitalPhone ? `tel:${hospitalPhone}` : '#'">
         <span class="me-menu__icon"><AppIcon name="phone" :size="17" /></span>
         <span>
@@ -130,39 +113,18 @@
     <p class="source-note">
       登录状态会保存在当前浏览器，下次打开自动进入。演示环境仅生成可复制的推送内容，不会真实发送。
     </p>
-
-    <BottomSheet v-model="notificationOpen" title="通知消息" eyebrow="方案与项目进度">
-      <div v-if="notifications.length" class="notification-list">
-        <RouterLink
-          v-for="item in notifications"
-          :key="item.id"
-          :to="item.appointmentId ? `/appointments/${item.appointmentId}` : '/appointments'"
-          class="notification-item"
-          @click="notificationOpen = false"
-        >
-          <i :class="{ 'is-unread': !item.read }"></i>
-          <div>
-            <p>{{ item.text }}</p>
-            <small>{{ formatDateTime(item.at) }}</small>
-          </div>
-        </RouterLink>
-      </div>
-      <div v-else class="inline-empty">暂无通知消息。</div>
-    </BottomSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
-import { formatDateTime } from "@/utils/date";
 import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
-import BottomSheet from "@/components/BottomSheet.vue";
 
 defineOptions({ name: "MePage" });
 usePageScroll("Me");
@@ -172,7 +134,6 @@ const session = useSessionStore();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const ui = useUiStore();
-const notificationOpen = ref(false);
 const user = computed(() => session.currentUser || {});
 const initial = computed(() => String(user.value.name || "企").slice(0, 1));
 const appointments = computed(() => booking.clientAppointments);
@@ -189,10 +150,6 @@ const profileIssues = computed(() => {
   if (!user.value.email) missing.push("通知邮箱");
   return missing;
 });
-const notifications = computed(() =>
-  booking.notifications.filter((item) => item.userId === user.value.phone)
-);
-const unread = computed(() => booking.unreadForClient());
 const hospitalPhone = computed(
   () => catalog.currentHospital?.contactPhone || catalog.currentHospital?.phone || ""
 );
@@ -209,8 +166,4 @@ async function logout() {
   router.replace("/");
 }
 
-function openNotifications() {
-  notificationOpen.value = true;
-  booking.markNotificationsRead();
-}
 </script>

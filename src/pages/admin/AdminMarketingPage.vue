@@ -1,52 +1,84 @@
 <template>
-  <div class="screen admin-marketing-page">
-    <PageHeader
-      title="展业海报"
-      eyebrow="平台公共 / 本院专属"
-      subtitle="院方自行上传宣传海报，客户端与项目人员可下载分享"
-      :back="false"
-    >
-      <template #actions>
-        <button type="button" class="icon-button" @click="openNew"><AppIcon name="plus" :size="20" /></button>
-      </template>
-    </PageHeader>
-    <section class="marketing-admin-tip section-gutter">
-      <AppIcon name="info" :size="19" />
-      <p>
-        <template v-if="session.isSuperadmin">
-          超级管理员只维护平台公共海报，不管理各医院上传内容。
-        </template>
-        <template v-else>
-          您上传的海报仅归属 {{ hospitalName }}，由本院运营维护。
-        </template>
-        海报二维码在客户端动态生成，无需固定在图片里。
-      </p>
-    </section>
-    <div class="poster-grid section-gutter">
-      <article v-for="item in posters" :key="item.id" class="poster-card">
-        <div class="poster-card__image">
-          <img :src="resolveImage(item.image)" alt="" loading="lazy" />
-          <em>{{ item.ownerType === "system" ? "平台公共" : "本院专属" }}</em>
-        </div>
-        <div class="poster-card__copy">
-          <strong>{{ item.title }}</strong>
-          <div class="poster-admin-actions">
-            <button type="button" @click="edit(item)"><AppIcon name="edit" :size="14" />编辑</button>
-            <button type="button" @click="toggle(item)">
-              <AppIcon :name="item.active === false ? 'checkCircle' : 'x'" :size="14" />
-              {{ item.active === false ? "显示" : "隐藏" }}
-            </button>
-            <button type="button" class="is-danger" @click="remove(item)"><AppIcon name="trash" :size="14" /></button>
-          </div>
-        </div>
-      </article>
+  <div class="admin-marketing-page">
+    <div class="marketing-tools" :class="{ 'marketing-tools--single': session.isSuperadmin }">
+      <div v-if="!session.isSuperadmin" class="marketing-filter">
+        <button
+          v-for="item in filters"
+          :key="item.id"
+          :class="{ 'is-active': filter === item.id }"
+          type="button"
+          @click="filter = item.id"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+      <span v-else class="marketing-scope-label">官方海报</span>
+      <button class="btn btn--primary btn--sm" type="button" @click="openNew">
+        <AppIcon name="plus" :size="13" />
+        {{ session.isSuperadmin ? "上传官方海报" : "上传本院海报" }}
+      </button>
     </div>
-    <EmptyState
-      v-if="!posters.length"
-      title="暂无海报"
-      description="上传医院或平台的宣传海报，用于项目人员下载分享。"
-      icon="image"
-    />
+
+    <section class="marketing-hero">
+      <span class="marketing-hero__badge">
+        <AppIcon name="send" :size="13" />
+        统一展业海报库
+      </span>
+      <h2>把专业服务，变成可分享的邀请</h2>
+      <p>
+        {{ session.isSuperadmin
+          ? "平台官方海报由超级管理员维护；医院运营可保存、下载并分享，也可自行上传本院物料。"
+          : "官方海报可直接保存分享；本院自有海报由你上传维护，保存后即可分享或下载。" }}
+        海报仅保留预约二维码，不展示项目人员姓名与电话。
+      </p>
+      <div class="marketing-hero__facts">
+        <span><b>{{ officialCount }}</b>张官方</span>
+        <span v-if="!session.isSuperadmin"><b>{{ hospitalCount }}</b>张本院自有</span>
+      </div>
+    </section>
+
+    <div v-if="posters.length" class="poster-list">
+      <button
+        v-for="item in posters"
+        :key="item.id"
+        class="poster-card"
+        type="button"
+        @click="preview = item"
+      >
+        <span class="poster-card__visual">
+          <img :src="resolveImage(item.image)" :alt="item.title" loading="lazy" decoding="async" />
+          <i>{{ posterEyebrow(item) }}</i>
+          <em class="poster-card__scope" :class="item.ownerType === 'system' ? 'is-official' : 'is-hospital'">
+            {{ item.ownerType === "system" ? "官方海报" : "本院海报" }}
+          </em>
+        </span>
+        <span class="poster-card__copy">
+          <strong>{{ item.title }}</strong>
+          <span>{{ posterDesc(item) }}</span>
+          <span class="poster-card__tags">
+            <i v-for="tag in posterTags(item)" :key="tag">{{ tag }}</i>
+          </span>
+          <b>查看 · 下载 · 分享 <AppIcon name="arrowRight" :size="12" /></b>
+        </span>
+      </button>
+    </div>
+
+    <div v-else class="empty-state marketing-empty">
+      <span class="empty-state__icon"><AppIcon name="send" :size="26" /></span>
+      <h3>{{ filter === "hospital" ? "暂无本院海报" : "暂无海报" }}</h3>
+      <p>{{ session.isSuperadmin ? "上传官方海报后，各医院运营即可下载分享。" : "可上传本院自有海报，保存后直接分享给客户。" }}</p>
+      <button class="btn btn--primary btn--sm" type="button" @click="openNew">
+        <AppIcon name="plus" :size="13" />
+        {{ session.isSuperadmin ? "上传官方海报" : "上传本院海报" }}
+      </button>
+    </div>
+
+    <div class="marketing-guide">
+      <div><span>01</span><strong>平台维护官方海报</strong><p>超级管理员维护品牌主视觉与标准海报。</p></div>
+      <div><span>02</span><strong>医院维护本院物料</strong><p>各医院运营自行上传、编辑和删除本院海报，平台不代为管理。</p></div>
+      <div><span>03</span><strong>下载或分享给客户</strong><p>保存高清图发朋友圈，或复制预约链接。</p></div>
+    </div>
+
     <BottomSheet v-model="editorOpen" :title="draft.id ? '编辑海报' : '上传海报'" eyebrow="图片会压缩后本地保存">
       <label class="form-field">
         <span>海报名称 <em>*</em></span>
@@ -55,7 +87,11 @@
       <label class="poster-upload-zone">
         <input type="file" accept="image/*" @change="upload" />
         <img v-if="draft.image" :src="resolveImage(draft.image)" alt="" />
-        <span v-else><AppIcon name="image" :size="28" /><strong>上传海报图片</strong><small>建议竖版 3:4，系统会压缩优化</small></span>
+        <span v-else>
+          <AppIcon name="image" :size="28" />
+          <strong>上传海报图片</strong>
+          <small>建议竖版 3:4，系统会压缩优化</small>
+        </span>
       </label>
       <div class="switch-row">
         <span><strong>启用显示</strong><small>关闭后客户端不展示</small></span>
@@ -64,6 +100,17 @@
       <template #footer>
         <button type="button" class="btn btn--ghost" @click="editorOpen = false">取消</button>
         <button type="button" class="btn btn--primary" @click="save">保存海报</button>
+      </template>
+    </BottomSheet>
+
+    <BottomSheet v-model="previewOpen" :title="previewItem?.title || '海报预览'" eyebrow="海报详情">
+      <img v-if="previewItem" :src="resolveImage(previewItem.image)" :alt="previewItem.title" class="poster-preview-image" />
+      <p class="detail-note">微信中可直接长按图片保存到相册，再发送朋友圈或客户群。二维码统一指向企业健康服务平台。</p>
+      <template #footer>
+        <button v-if="previewItem && manageable(previewItem)" type="button" class="btn btn--ghost" @click="editFromPreview">
+          编辑
+        </button>
+        <button type="button" class="btn btn--primary" @click="preview = null">完成</button>
       </template>
     </BottomSheet>
   </div>
@@ -78,15 +125,20 @@ import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
 import { compressImage } from "@/utils/image";
 import AppIcon from "@/components/AppIcon.vue";
-import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
-import EmptyState from "@/components/EmptyState.vue";
 
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
+const filter = ref("all");
 const editorOpen = ref(false);
+const preview = ref(null);
+const filters = [
+  { id: "all", label: "全部" },
+  { id: "official", label: "官方海报" },
+  { id: "hospital", label: "本院海报" }
+];
 const draft = reactive({
   id: "",
   title: "",
@@ -98,17 +150,71 @@ const draft = reactive({
 const hospitalName = computed(
   () => catalog.hospitalById(session.adminHospitalId)?.name || "本院"
 );
-const posters = computed(() =>
+const allPosters = computed(() =>
   booking.posters.filter((item) =>
     session.isSuperadmin
       ? item.ownerType === "system"
-      : item.ownerType !== "system" &&
-        item.hospitalId === session.adminHospitalId
+      : item.ownerType === "system" ||
+        (item.ownerType !== "system" &&
+          item.hospitalId === session.adminHospitalId)
   )
 );
+const posters = computed(() =>
+  allPosters.value.filter((item) => {
+    if (filter.value === "official") return item.ownerType === "system";
+    if (filter.value === "hospital") return item.ownerType !== "system";
+    return true;
+  })
+);
+const officialCount = computed(
+  () => booking.posters.filter((item) => item.ownerType === "system").length
+);
+const hospitalCount = computed(
+  () =>
+    booking.posters.filter(
+      (item) =>
+        item.ownerType !== "system" &&
+        item.hospitalId === session.adminHospitalId
+    ).length
+);
+const previewItem = computed(() => preview.value);
+const previewOpen = computed({
+  get: () => Boolean(preview.value),
+  set: (value) => {
+    if (!value) preview.value = null;
+  }
+});
 
 function resolveImage(value) {
-  return /^data:/.test(value || "") ? value : assetUrl(value);
+  if (!value) return "";
+  return /^(data:|blob:|https?:)/.test(value) ? value : assetUrl(value);
+}
+
+function posterDesc(item) {
+  const map = {
+    "poster-lecture": "从员工健康素养、组织活力到雇主品牌与客户连接，说明企业健康活动价值。",
+    "poster-premium": "突出临床专家阵容、重点学科覆盖与分层匹配能力。",
+    "poster-care": "面向保险高客沙龙与客户答谢会，强调名医面对面与专属策划。",
+    "poster-brand": "以医院品牌、名医团队与三级专家资源为核心，适合活动预热和朋友圈传播。"
+  };
+  return item.desc || map[item.id] || "院方统一制作的展业海报，适合活动邀约与朋友圈传播。";
+}
+
+function posterTags(item) {
+  if (item.tags?.length) return item.tags;
+  return item.ownerType === "system"
+    ? ["医院权威", "名医资源", "品牌传播"]
+    : ["本院物料", "活动邀约"];
+}
+
+function posterEyebrow(item) {
+  return item.eyebrow || (item.ownerType === "system" ? "权威主视觉" : "本院宣传");
+}
+
+function manageable(item) {
+  return session.isSuperadmin
+    ? item.ownerType === "system"
+    : item.ownerType !== "system" && item.hospitalId === session.adminHospitalId;
 }
 
 function openNew() {
@@ -125,7 +231,12 @@ function openNew() {
 
 function edit(item) {
   Object.assign(draft, item);
+  preview.value = null;
   editorOpen.value = true;
+}
+
+function editFromPreview() {
+  if (preview.value) edit(preview.value);
 }
 
 async function upload(event) {
@@ -158,33 +269,5 @@ async function save() {
   }
   editorOpen.value = false;
   ui.success("海报已保存");
-}
-
-async function toggle(item) {
-  const result = await booking.savePoster({
-    ...item,
-    active: item.active === false
-  });
-  if (result && result.ok === false) {
-    ui.error(result.message || "操作失败，请稍后重试。");
-    return;
-  }
-  ui.success(item.active === false ? "海报已显示" : "海报已隐藏");
-}
-
-async function remove(item) {
-  const ok = await ui.confirm({
-    title: "删除海报",
-    message: `确认删除「${item.title}」？`,
-    confirmText: "删除",
-    danger: true
-  });
-  if (!ok) return;
-  const removed = await booking.removePoster(item.id);
-  if (removed && removed.ok === false) {
-    ui.error(removed.message || "删除失败，请稍后重试。");
-    return;
-  }
-  ui.success("海报已删除");
 }
 </script>
