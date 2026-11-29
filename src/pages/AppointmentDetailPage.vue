@@ -282,21 +282,20 @@
       <div class="form-grid-2">
         <label class="form-field">
           <span>省份</span>
-          <span class="form-select">
-            <select v-model="addressDraft.province" @change="onProvinceChange">
-              <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="14" />
-          </span>
+          <AppSelect
+            v-model="addressDraft.province"
+            :options="provinces"
+            title="选择省份"
+            @change="onProvinceChange"
+          />
         </label>
         <label class="form-field">
           <span>城市</span>
-          <span class="form-select">
-            <select v-model="addressDraft.city">
-              <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="14" />
-          </span>
+          <AppSelect
+            v-model="addressDraft.city"
+            :options="cities"
+            title="选择城市"
+          />
         </label>
       </div>
       <label class="form-field">
@@ -336,6 +335,7 @@ import {
 } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/AppSelect.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 
 const route = useRoute();

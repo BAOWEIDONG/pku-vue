@@ -45,7 +45,7 @@
         {{ loading ? "登录中…" : "登录工作台" }}
         <AppIcon v-if="!loading" name="arrowRight" :size="15" />
       </button>
-      <div class="admin-login__demo">
+      <div v-if="demoMode" class="admin-login__demo">
         <strong>演示账号</strong>
         <span role="button" tabindex="0" @click="fill('admin', 'pkuih2026')">
           超级管理员 admin / pkuih2026
@@ -67,13 +67,14 @@ import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "@/stores/session";
 import { useCatalogStore } from "@/stores/catalog";
 import { useBookingStore } from "@/stores/booking";
-import { isApiMode } from "@/config/runtime";
+import { isApiMode, isDemoMode } from "@/config/runtime";
 import { logoUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 
 const router = useRouter();
 const route = useRoute();
 const session = useSessionStore();
+const demoMode = isDemoMode();
 const username = ref("");
 const password = ref("");
 const error = ref("");

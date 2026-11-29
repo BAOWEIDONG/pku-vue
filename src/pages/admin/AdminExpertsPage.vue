@@ -1,14 +1,6 @@
 <template>
   <div class="admin-experts-page">
-    <div v-if="session.isSuperadmin" class="admin-scope">
-      <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="hospitalId" @change="onHospitalChange">
-        <option value="" disabled>请选择医院</option>
-        <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
-          {{ item.name }}
-        </option>
-      </select>
-    </div>
+    <AdminHospitalScope route-name="AdminExperts" :include-all="false" />
 
     <div v-if="hospitalId" class="admin-search">
       <AppIcon name="search" :size="15" />
@@ -82,14 +74,14 @@ import { tierMeta } from "@/utils/coverage";
 import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
 import AdminExpertEditorSheet from "@/components/admin/AdminExpertEditorSheet.vue";
+import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
 
 defineOptions({ name: "AdminExperts" });
 usePageScroll("AdminExperts");
 
 const catalog = useCatalogStore();
 const session = useSessionStore();
-const { scopeHospitalId: hospitalId, setScope } =
-  useAdminScope("AdminExperts");
+const { scopeHospitalId: hospitalId } = useAdminScope("AdminExperts");
 const search = useSessionState("admin.experts.search", "");
 const editorOpen = ref(false);
 const editorExpertId = ref("");
@@ -131,10 +123,6 @@ function themeMonths(item) {
       )
     )
     .map((theme) => theme.month);
-}
-
-function onHospitalChange(event) {
-  setScope(event.target.value);
 }
 
 function openEditor(id = "") {

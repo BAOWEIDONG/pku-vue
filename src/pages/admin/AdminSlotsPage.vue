@@ -1,14 +1,10 @@
 <template>
   <div class="admin-slots-page slot-content">
-    <div v-if="session.isSuperadmin" class="admin-scope">
-      <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="hospitalId" @change="onHospitalChange">
-        <option value="" disabled>请选择医院</option>
-        <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
-          {{ item.name }}
-        </option>
-      </select>
-    </div>
+    <AdminHospitalScope
+      route-name="AdminSlots"
+      :include-all="false"
+      @change="onHospitalChange"
+    />
 
     <div v-if="!hospitalId" class="empty-state">
       <span class="empty-state__icon"><AppIcon name="building" :size="26" /></span>
@@ -74,6 +70,14 @@
         </div>
       </div>
 
+      <div v-if="legacySlotCount" class="slot-legacy-notice">
+        <AppIcon name="alert" :size="14" />
+        <span>
+          有 {{ legacySlotCount }} 个历史号源早于当前预约提前期，已自动置灰不可预约；
+          历史配置不会自动删除，已确认预约也不受影响。
+        </span>
+      </div>
+
       <section class="batch-card slot-batch-card">
         <div class="batch-card__head">
           <h3><AppIcon name="sparkles" :size="15" /> 批量设置可约日</h3>
@@ -96,7 +100,8 @@
         <div class="field-row">
           <div class="field">
             <label>开始日期</label>
-            <input v-model="batchFrom" type="date" />
+            <input v-model="batchFrom" type="date" :min="batchMinDate" />
+            <span class="field-help">最早从 {{ batchMinDate }} 开始</span>
           </div>
           <div class="field">
             <label>结束日期</label>
@@ -124,10 +129,11 @@
           </div>
           <div class="field">
             <label>设置给谁</label>
-            <select v-model="batchScope">
-              <option value="one">当前专家</option>
-              <option value="hospital">本院全部专家</option>
-            </select>
+            <AppSelect
+              v-model="batchScope"
+              :options="batchScopeOptions"
+              title="选择设置范围"
+            />
           </div>
         </div>
         <div class="slot-batch-summary">
@@ -220,6 +226,8 @@ import { isoDate } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
 import { expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
+import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "AdminSlots" });
 usePageScroll("AdminSlots");
@@ -228,8 +236,7 @@ const catalog = useCatalogStore();
 const booking = useBookingStore();
 const session = useSessionStore();
 const ui = useUiStore();
-const { scopeHospitalId: hospitalId, setScope } =
-  useAdminScope("AdminSlots");
+const { scopeHospitalId: hospitalId } = useAdminScope("AdminSlots");
 const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
 const today = isoDate(new Date());
 const expertId = ref("");
@@ -241,6 +248,10 @@ const batchTo = ref("");
 const batchWeekdays = ref([1, 2, 3, 4, 5]);
 const batchCapacity = ref(1);
 const batchScope = ref("one");
+const batchScopeOptions = [
+  { value: "one", label: "当前专家" },
+  { value: "hospital", label: "本院全部专家" }
+];
 
 const experts = computed(() =>
   catalog.publishedExperts
@@ -254,6 +265,16 @@ const experts = computed(() =>
     })
 );
 const selectedExpert = computed(() => catalog.expertById(expertId.value));
+const batchMinDate = computed(() =>
+  selectedExpert.value ? leadDateFor(selectedExpert.value) : today
+);
+const legacySlotCount = computed(() => {
+  if (!selectedExpert.value) return 0;
+  const lead = leadDateFor(selectedExpert.value);
+  return Object.entries(catalog.slots[selectedExpert.value.id] || {}).filter(
+    ([date, capacity]) => date < lead && Number(capacity) > 0
+  ).length;
+});
 const visibleExperts = computed(() => {
   const q = doctorSearch.value.trim().toLowerCase();
   if (!q) return experts.value;
@@ -333,11 +354,19 @@ watch(
     if (!doctor) return;
     const lead = leadDateFor(doctor);
     month.value = lead.slice(0, 7);
-    if (!batchFrom.value) batchFrom.value = lead;
-    if (!batchTo.value) batchTo.value = addDays(lead, 30);
+    if (!batchFrom.value || batchFrom.value < lead) batchFrom.value = lead;
+    if (!batchTo.value || batchTo.value < batchFrom.value) {
+      batchTo.value = addDays(batchFrom.value, 30);
+    }
   },
   { immediate: true }
 );
+
+watch(batchFrom, (value) => {
+  if (!selectedExpert.value || !value) return;
+  const lead = leadDateFor(selectedExpert.value);
+  if (value < lead) batchFrom.value = lead;
+});
 
 function tierTitle(tier) {
   const meta = tierMeta(tier);
@@ -376,8 +405,7 @@ function setDraft(doctorId, date, value) {
   drafts[doctorId][date] = Math.max(0, Math.min(30, Number(value) || 0));
 }
 
-function onHospitalChange(event) {
-  setScope(event.target.value);
+function onHospitalChange() {
   expertId.value = "";
   resetDraft();
 }
@@ -411,6 +439,10 @@ function quickRange(days) {
 }
 
 function applyBatch() {
+  const minimumStart = leadDateFor(selectedExpert.value);
+  if (batchFrom.value && batchFrom.value < minimumStart) {
+    batchFrom.value = minimumStart;
+  }
   if (!batchFrom.value || !batchTo.value || batchFrom.value > batchTo.value) {
     ui.error("请选择正确的日期范围。");
     return;

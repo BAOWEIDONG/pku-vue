@@ -94,11 +94,11 @@
                   <div class="field-row theme-topic-expert-row">
                     <div class="field">
                       <label>科室 / 病种</label>
-                      <select v-model="topic.dept">
-                        <option v-for="item in departmentOptions" :key="item" :value="item">
-                          {{ item }}
-                        </option>
-                      </select>
+                      <AppSelect
+                        v-model="topic.dept"
+                        :options="departmentOptions"
+                        title="选择科室 / 病种"
+                      />
                     </div>
                     <ExpertSelect
                       v-model="topic.expertId"
@@ -134,33 +134,21 @@
                       <div class="field-row">
                         <div class="field">
                           <label>省份</label>
-                          <select
+                          <AppSelect
                             v-model="coverageState[topic.id].province"
+                            :options="coverageProvinces"
+                            title="选择省份"
                             @change="onCoverageProvinceChange(topic)"
-                          >
-                            <option v-for="item in coverageProvinces" :key="item" :value="item">
-                              {{ item }}
-                            </option>
-                          </select>
+                          />
                         </div>
                         <div class="field">
                           <label>城市</label>
-                          <select
+                          <AppSelect
                             v-model="coverageState[topic.id].city"
+                            :options="topicCityOptions(topic)"
+                            title="选择课题履约城市"
                             @change="addTopicCoverage(topic)"
-                          >
-                            <option value="" disabled>选择城市</option>
-                            <option value="__province__">
-                              全省（{{ coverageState[topic.id].province }}）
-                            </option>
-                            <option
-                              v-for="item in citiesOf(coverageState[topic.id].province)"
-                              :key="item"
-                              :value="item"
-                            >
-                              {{ item }}
-                            </option>
-                          </select>
+                          />
                         </div>
                       </div>
                       <div class="theme-topic-city-actions">
@@ -224,6 +212,7 @@ import { useSheetDrag } from "@/composables/useSheetDrag";
 import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertSelect from "@/components/ExpertSelect.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 const props = defineProps({
   modelValue: Boolean,
@@ -339,6 +328,14 @@ function close() {
 
 function citiesOf(province) {
   return cityData[province] || [];
+}
+
+function topicCityOptions(topic) {
+  const province = coverageState[topic.id]?.province || "";
+  return [
+    { value: "__province__", label: `全省（${province || "当前省"}）` },
+    ...citiesOf(province).map((item) => ({ value: item, label: item }))
+  ];
 }
 
 function ensureCoverageState(topic) {

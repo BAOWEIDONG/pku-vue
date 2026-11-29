@@ -1,14 +1,9 @@
 <template>
   <div class="admin-templates-page">
-    <div v-if="session.isSuperadmin" class="admin-scope">
-      <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="hospitalId" @change="onHospitalChange">
-        <option value="" disabled>请选择医院</option>
-        <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
-          {{ item.name }}
-        </option>
-      </select>
-    </div>
+    <AdminHospitalScope
+      route-name="AdminTemplates"
+      :include-all="false"
+    />
 
     <div v-if="!hospitalId" class="empty-state">
       <span class="empty-state__icon"><AppIcon name="building" :size="26" /></span>
@@ -69,12 +64,11 @@
       </label>
       <label class="form-field">
         <span>服务类型</span>
-        <span class="form-select">
-          <select v-model="draft.serviceType">
-            <option v-for="service in services" :key="service.id" :value="service.id">{{ service.label }}</option>
-          </select>
-          <AppIcon name="chevronDown" :size="14" />
-        </span>
+        <AppSelect
+          v-model="draft.serviceType"
+          :options="serviceOptions"
+          title="选择服务类型"
+        />
       </label>
       <label class="form-field">
         <span>默认活动主题</span>
@@ -119,6 +113,8 @@ import { usePageScroll } from "@/composables/usePageScroll";
 import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "AdminTemplates" });
 usePageScroll("AdminTemplates");
@@ -127,9 +123,12 @@ const booking = useBookingStore();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
-const { scopeHospitalId: hospitalId, setScope } =
-  useAdminScope("AdminTemplates");
+const { scopeHospitalId: hospitalId } = useAdminScope("AdminTemplates");
 const services = SERVICES;
+const serviceOptions = services.map((service) => ({
+  value: service.id,
+  label: service.label
+}));
 const editorOpen = ref(false);
 const emptyDraft = () => ({
   id: "",
@@ -165,10 +164,6 @@ function openNew() {
   }
   Object.assign(draft, emptyDraft());
   editorOpen.value = true;
-}
-
-function onHospitalChange(event) {
-  setScope(event.target.value);
 }
 
 function edit(item) {

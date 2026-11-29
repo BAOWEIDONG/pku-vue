@@ -12,13 +12,17 @@
     </header>
 
     <div class="flow__body">
-      <div class="booking-progress">
-        <div :class="{ 'is-active': step >= 1 }">
-          <span>1</span><small>活动需求</small>
+      <div class="booking-steps" :class="{ 'is-step-two': step >= 2 }">
+        <span class="booking-steps__track" aria-hidden="true"><i></i></span>
+        <div class="booking-steps__item is-active">
+          <span>1</span>
+          <strong>活动需求</strong>
+          <small>地点 · 服务 · 专家</small>
         </div>
-        <i></i>
-        <div :class="{ 'is-active': step >= 2 }">
-          <span>2</span><small>确认提交</small>
+        <div class="booking-steps__item" :class="{ 'is-active': step >= 2 }">
+          <span>2</span>
+          <strong>确认提交</strong>
+          <small>核对信息并提交</small>
         </div>
       </div>
 
@@ -50,15 +54,21 @@
           <div class="field-row">
             <div class="field">
               <label>省份</label>
-              <select v-model="form.province" @change="onProvinceChange">
-                <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-              </select>
+              <AppSelect
+                v-model="form.province"
+                :options="provinces"
+                title="选择省份"
+                @change="onProvinceChange"
+              />
             </div>
             <div class="field">
               <label>城市</label>
-              <select v-model="form.city" @change="onCityChange">
-                <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
-              </select>
+              <AppSelect
+                v-model="form.city"
+                :options="cities"
+                title="选择城市"
+                @change="onCityChange"
+              />
             </div>
           </div>
           <div class="field">
@@ -236,7 +246,7 @@
             </div>
             <p v-if="selectedExpert" class="booking-hint">
               <AppIcon name="clock" :size="12" />
-              {{ tierMeta(selectedExpert.tier).leadDays }} 天预约周期；仅展示符合周期的可约日期。
+              {{ selectedExpert.leadDays }} 天预约周期；仅展示符合周期的可约日期。
             </p>
           </div>
           <span v-if="sectionInvalid('doctor')" class="field-error-text">
@@ -583,7 +593,7 @@
               </div>
             </div>
             <div class="doctor-hero__meta">
-              <span><AppIcon name="clock" :size="12" />{{ tierMeta(previewDoctor.tier).leadDays }} 天预约周期</span>
+              <span><AppIcon name="clock" :size="12" />{{ previewDoctor.leadDays }} 天预约周期</span>
               <span><AppIcon name="mapPin" :size="12" />{{ previewCoverage }}</span>
             </div>
           </header>
@@ -773,6 +783,7 @@ import { currentMonth, formatDateZh } from "@/utils/date";
 import { expertAvatarUrl, expertThumbUrl, formatMonthDay } from "@/utils/expert";
 import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "BookingPage" });
 

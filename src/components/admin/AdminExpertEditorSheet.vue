@@ -62,40 +62,35 @@
               </div>
               <div class="field">
                 <label>性别</label>
-                <select v-model="form.gender">
-                  <option value="neutral">未设置（中性头像）</option>
-                  <option value="male">男</option>
-                  <option value="female">女</option>
-                </select>
+                <AppSelect
+                  v-model="form.gender"
+                  :options="genderOptions"
+                  title="选择性别"
+                />
               </div>
             </div>
 
             <div class="field-row">
               <div class="field">
                 <label>履约机构 <em>*</em></label>
-                <select
+                <AppSelect
                   v-model="form.hospitalId"
+                  :options="hospitalOptions"
+                  placeholder="请选择履约机构"
+                  title="选择履约机构"
                   :disabled="!session.isSuperadmin"
                   @change="onHospitalChange"
-                >
-                  <option value="" disabled>请选择履约机构</option>
-                  <option
-                    v-for="item in catalog.activeHospitals"
-                    :key="item.id"
-                    :value="item.id"
-                  >
-                    {{ item.name }}
-                  </option>
-                </select>
+                />
                 <span class="field-help">医院运营仅可维护本院专家。</span>
               </div>
               <div class="field">
                 <label>专家层级</label>
-                <select v-model="form.tier" @change="onTierChange">
-                  <option value="elite">大咖医生</option>
-                  <option value="director">主任专家</option>
-                  <option value="specialist">专业医生</option>
-                </select>
+                <AppSelect
+                  v-model="form.tier"
+                  :options="tierOptions"
+                  title="选择专家层级"
+                  @change="onTierChange"
+                />
               </div>
             </div>
 
@@ -110,11 +105,11 @@
 
             <div class="field">
               <label>科室方向</label>
-              <select v-model="form.dept">
-                <option v-for="item in departmentOptions" :key="item" :value="item">
-                  {{ item }}
-                </option>
-              </select>
+              <AppSelect
+                v-model="form.dept"
+                :options="departmentOptions"
+                title="选择科室方向"
+              />
             </div>
 
             <div class="field">
@@ -170,21 +165,22 @@
                   <div class="field-row doctor-coverage-picker">
                     <div class="field">
                       <label>省份</label>
-                      <select v-model="coverageProvince" @change="onCoverageProvinceChange">
-                        <option v-for="item in coverageProvinces" :key="item" :value="item">
-                          {{ item }}
-                        </option>
-                      </select>
+                      <AppSelect
+                        v-model="coverageProvince"
+                        :options="coverageProvinces"
+                        title="选择省份"
+                        @change="onCoverageProvinceChange"
+                      />
                     </div>
                     <div class="field">
                       <label>城市</label>
-                      <select v-model="coverageCity" @change="addCoverageCity">
-                        <option value="" disabled>选择城市</option>
-                        <option value="__province__">全省（{{ coverageProvince }}）</option>
-                        <option v-for="item in coverageCities" :key="item" :value="item">
-                          {{ item }}
-                        </option>
-                      </select>
+                      <AppSelect
+                        v-model="coverageCity"
+                        :options="coverageCityOptions"
+                        placeholder="选择城市"
+                        title="选择履约城市"
+                        @change="addCoverageCity"
+                      />
                     </div>
                   </div>
                   <span class="field-help">
@@ -213,10 +209,13 @@
 
             <div class="field">
               <label>预约提前期（天）</label>
-              <input v-model.number="form.leadDays" type="number" min="1" max="90" />
+              <AppSelect
+                v-model="form.leadDays"
+                :options="leadDayOptions"
+                title="选择预约提前期"
+              />
               <span class="field-help">
-                对应院方表格中的「预约时间 T+N」。大咖不得少于 30 天、主任不得少于 14
-                天、专业医生不得少于 7 天。
+                对应院方表格中的「预约时间 T+N」。可约日期从今天加该天数开始；修改后历史号源和已确认预约不会删除，早于新提前期的日期自动置灰不可预约。
               </span>
             </div>
 
@@ -253,6 +252,7 @@ import { compressImage } from "@/utils/image";
 import { useSheetDrag } from "@/composables/useSheetDrag";
 import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 const props = defineProps({
   modelValue: Boolean,
@@ -302,11 +302,53 @@ const saving = ref(false);
 const coverageProvince = ref("北京市");
 const coverageCity = ref("");
 const form = reactive(createBlank());
+const genderOptions = [
+  { value: "neutral", label: "未设置（中性头像）" },
+  { value: "male", label: "男" },
+  { value: "female", label: "女" }
+];
+const tierOptions = [
+  { value: "elite", label: "大咖医生" },
+  { value: "director", label: "主任专家" },
+  { value: "specialist", label: "专业医生" }
+];
+const hospitalOptions = computed(() =>
+  catalog.activeHospitals.map((hospital) => ({
+    value: hospital.id,
+    label: hospital.name
+  }))
+);
 const isNew = computed(() => !form.id);
 const existing = computed(() =>
   props.expertId ? catalog.expertById(String(props.expertId)) : null
 );
 const coverageCities = computed(() => cityData[coverageProvince.value] || []);
+const coverageCityOptions = computed(() => [
+  {
+    value: "__province__",
+    label: `全省（${coverageProvince.value || "当前省"}）`
+  },
+  ...coverageCities.value.map((item) => ({ value: item, label: item }))
+]);
+const leadDayOptions = computed(() => {
+  const minimum = tierMeta(form.tier).leadDays;
+  const presets = {
+    elite: [30, 45, 60, 90],
+    director: [14, 21, 30, 60],
+    specialist: [7, 10, 14, 30]
+  };
+  const values = new Set([
+    ...(presets[form.tier] || [minimum]),
+    Number(form.leadDays)
+  ]);
+  return [...values]
+    .filter(
+      (value) =>
+        Number.isFinite(value) && value >= minimum && value <= 90
+    )
+    .sort((left, right) => left - right)
+    .map((value) => ({ value, label: `${value} 天` }));
+});
 const avatarPreview = computed(() => {
   if (form.photoData) return form.photoData;
   if (form.photo) return assetUrl(form.photo);

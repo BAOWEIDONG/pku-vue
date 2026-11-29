@@ -1,14 +1,6 @@
 <template>
   <div class="admin-demand-list">
-    <div v-if="session.isSuperadmin" class="admin-scope">
-      <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="scopeHospitalId" @change="pickHospital">
-        <option value="">全部医院</option>
-        <option v-for="hospital in catalog.activeHospitals" :key="hospital.id" :value="hospital.id">
-          {{ hospital.name }}
-        </option>
-      </select>
-    </div>
+    <AdminHospitalScope route-name="AdminDemands" />
     <div class="admin-stats admin-stats--three">
       <div class="admin-stat">
         <small>待联系</small>
@@ -87,7 +79,6 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
-import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useAdminScope } from "@/composables/useAdminScope";
 import { usePageScroll } from "@/composables/usePageScroll";
@@ -95,13 +86,13 @@ import { useSessionState } from "@/composables/useSessionState";
 import { formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
 
 defineOptions({ name: "AdminDemands" });
 usePageScroll("AdminDemands");
 
 const router = useRouter();
 const booking = useBookingStore();
-const catalog = useCatalogStore();
 const session = useSessionStore();
 const { scopeHospitalId, setScope } = useAdminScope("AdminDemands");
 const status = useSessionState("admin.demands.status", "all");
@@ -134,10 +125,6 @@ const matchedCount = computed(
 
 function countBy(id) {
   return allDemands.value.filter((item) => item.status === id).length;
-}
-
-function pickHospital(event) {
-  setScope(event.target.value);
 }
 
 function statusOf(item) {

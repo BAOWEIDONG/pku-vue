@@ -70,13 +70,13 @@
       <form v-else class="match-form" @submit.prevent="matchDemand">
         <label v-if="demand.targetType === 'group'" class="form-field">
           <span>匹配履约医院 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="matchDraft.hospitalId" @change="onHospitalChange">
-              <option value="" disabled>请选择医院</option>
-              <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
+          <AppSelect
+            v-model="matchDraft.hospitalId"
+            :options="hospitalOptions"
+            placeholder="请选择医院"
+            title="选择匹配履约医院"
+            @change="onHospitalChange"
+          />
         </label>
         <ExpertSelect
           v-model="matchDraft.doctorId"
@@ -136,12 +136,19 @@ import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import ExpertSelect from "@/components/ExpertSelect.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
 const ui = useUiStore();
+const hospitalOptions = computed(() =>
+  catalog.activeHospitals.map((hospital) => ({
+    value: hospital.id,
+    label: hospital.name
+  }))
+);
 const contactOpen = ref(false);
 const contactNote = ref("");
 const demand = computed(() => booking.demandById(String(route.params.id)));

@@ -1,21 +1,6 @@
 <template>
   <div class="admin-page">
-    <div v-if="session.isSuperadmin" class="admin-scope">
-      <label>
-        <AppIcon name="building" :size="13" />
-        医院范围
-      </label>
-      <select :value="scopeHospitalId" @change="pickHospital">
-        <option value="">全部医院</option>
-        <option
-          v-for="hospital in catalog.activeHospitals"
-          :key="hospital.id"
-          :value="hospital.id"
-        >
-          {{ hospital.name }}
-        </option>
-      </select>
-    </div>
+    <AdminHospitalScope route-name="AdminAppointments" />
 
     <div class="admin-stats">
       <div class="admin-stat">
@@ -107,12 +92,12 @@
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useBookingStore } from "@/stores/booking";
-import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useAdminScope } from "@/composables/useAdminScope";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { useSessionState } from "@/composables/useSessionState";
 import AdminAppointmentCard from "@/components/AdminAppointmentCard.vue";
+import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import EmptyState from "@/components/EmptyState.vue";
 
@@ -122,7 +107,6 @@ usePageScroll("AdminAppointments");
 const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
-const catalog = useCatalogStore();
 const session = useSessionStore();
 const { scopeHospitalId, setScope } = useAdminScope("AdminAppointments");
 
@@ -201,10 +185,6 @@ watch(
   },
   { immediate: true }
 );
-
-function pickHospital(event) {
-  setScope(event.target.value);
-}
 
 watch([status, onlyMine], () => {
   const query = {};

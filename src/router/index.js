@@ -279,10 +279,41 @@ const router = createRouter({
   }
 });
 
+let startupEntryChecked = false;
+
+/**
+ * 冷启动落点：仅院方登录时直接进入院方工作台；
+ * 机构与院方同时登录时仍默认机构端。
+ * 只在一次应用启动的最初入口判断，避免影响工作台“返回客户端”等主动导航。
+ */
+export function redirectStartupEntry() {
+  startupEntryChecked = true;
+  const session = useSessionStore();
+  const current = router.currentRoute.value;
+  if (
+    current.path === "/" &&
+    !session.isClientLoggedIn &&
+    session.isAdminLoggedIn
+  ) {
+    return router.replace("/admin");
+  }
+  return Promise.resolve();
+}
+
 router.beforeEach((to) => {
   const current = router.currentRoute.value;
   setPageScrollNavigating(true, current.matched.length ? current.path : "");
   const session = useSessionStore();
+  if (!startupEntryChecked) {
+    startupEntryChecked = true;
+    if (
+      to.path === "/" &&
+      !session.isClientLoggedIn &&
+      session.isAdminLoggedIn
+    ) {
+      return { path: "/admin" };
+    }
+  }
   if (to.meta.requireClient && !session.isClientLoggedIn) {
     return { path: "/login", query: { redirect: to.fullPath } };
   }

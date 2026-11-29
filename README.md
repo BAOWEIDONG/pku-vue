@@ -32,6 +32,22 @@ npm run build
 npm run preview
 ```
 
+浏览器冒烟测试（首次运行需安装 Chromium）：
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm run test:e2e` 会自动启动 Demo 前端、API 模式前端与 Mock API，覆盖机构登录、
+院方登录、登录态恢复、专家浏览、返回滚动恢复、院方医院范围与号源保存。
+
+一键校验：
+
+```bash
+npm run verify
+```
+
 ### API 模式联调（给后端同学）
 
 仓库内置零依赖 Mock API，按 `docs/API-CONTRACT.md` 实现了全部接口：
@@ -45,6 +61,9 @@ VITE_API_MODE=api VITE_API_BASE_URL=http://localhost:4188/api/v1 npm run dev
 ```
 
 联调通过后，把 `VITE_API_BASE_URL` 换成 Spring Boot 地址即可，页面与样式不动。
+
+API 模式下登录页会隐藏演示验证码、演示账号与一键进入入口；演示提示只会在
+`VITE_API_MODE=demo` 时出现。生产构建建议从 `.env.production.example` 复制配置。
 
 ## 演示账号
 
@@ -133,6 +152,7 @@ VITE_AMAP_KEY=你的高德Web服务Key
 
 - [接口契约 API-CONTRACT.md](docs/API-CONTRACT.md)
 - [后端接入说明](docs/BACKEND-INTEGRATION.md)
+- [生产就绪与开发交接清单](docs/PRODUCTION-READINESS.md)
 
 ### 前后端分工
 
@@ -150,8 +170,9 @@ VITE_AMAP_KEY=你的高德Web服务Key
 
 1. `npm ci`
 2. `npm test`
-3. `npm run build`
-4. 发布 `dist` 到 GitHub Pages
+3. 安装 Chromium 并执行 `npm run test:e2e`
+4. `npm run build`
+5. 发布 `dist` 到 GitHub Pages
 
 首次部署需确认仓库 Pages 的 Build source 为 **GitHub Actions**。
 

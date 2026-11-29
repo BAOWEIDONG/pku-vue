@@ -45,19 +45,12 @@
       </div>
       <label v-if="form.targetType === 'hospital'" class="form-field">
         <span>目标医院 <em>*</em></span>
-        <span class="form-select">
-          <select v-model="form.targetHospitalId">
-            <option value="" disabled>请选择医院</option>
-            <option
-              v-for="item in catalog.activeHospitals"
-              :key="item.id"
-              :value="item.id"
-            >
-              {{ item.name }}
-            </option>
-          </select>
-          <AppIcon name="chevronDown" :size="15" />
-        </span>
+        <AppSelect
+          v-model="form.targetHospitalId"
+          :options="hospitalOptions"
+          placeholder="请选择医院"
+          title="选择目标医院"
+        />
       </label>
     </section>
     <section class="booking-section section-gutter demand-form-card">
@@ -82,23 +75,22 @@
       <div class="form-grid-2 city-form-row">
         <label class="form-field">
           <span>省份 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="form.province" @change="onProvinceChange">
-              <option value="" disabled>请选择省份</option>
-              <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
+          <AppSelect
+            v-model="form.province"
+            :options="provinces"
+            placeholder="请选择省份"
+            title="选择省份"
+            @change="onProvinceChange"
+          />
         </label>
         <label class="form-field">
           <span>城市 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="form.city">
-              <option value="" disabled>请选择城市</option>
-              <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
+          <AppSelect
+            v-model="form.city"
+            :options="cities"
+            placeholder="请选择城市"
+            title="选择城市"
+          />
         </label>
       </div>
     </section>
@@ -124,13 +116,11 @@
       <div class="form-grid-2">
         <label class="form-field">
           <span>意向月份</span>
-          <span class="form-select">
-            <select v-model.number="form.preferredMonth">
-              <option :value="0">暂不确定</option>
-              <option v-for="item in 12" :key="item" :value="item">{{ item }}月</option>
-            </select>
-            <AppIcon name="chevronDown" :size="15" />
-          </span>
+          <AppSelect
+            v-model="form.preferredMonth"
+            :options="preferredMonthOptions"
+            title="选择意向月份"
+          />
         </label>
         <label class="form-field">
           <span>意向日期</span>
@@ -172,6 +162,7 @@ import { useUiStore } from "@/stores/ui";
 import { cityName, provinceName } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -230,6 +221,19 @@ const form = reactive({
   note: ""
 });
 const cities = computed(() => cityData[form.province] || []);
+const hospitalOptions = computed(() =>
+  catalog.activeHospitals.map((hospital) => ({
+    value: hospital.id,
+    label: hospital.name
+  }))
+);
+const preferredMonthOptions = [
+  { value: 0, label: "暂不确定" },
+  ...Array.from({ length: 12 }, (_, index) => ({
+    value: index + 1,
+    label: `${index + 1}月`
+  }))
+];
 
 function onProvinceChange() {
   form.city = cities.value[0] || "";

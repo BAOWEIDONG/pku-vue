@@ -133,24 +133,24 @@
             <AppIcon name="sparkles" :size="11" />
             月份时令 <em>可选</em>
           </span>
-          <select v-model.number="month">
-            <option :value="0">不筛选月令</option>
-            <option v-for="item in monthOptions" :key="item.month" :value="item.month">
-              {{ item.month }}月 · {{ item.season }}
-            </option>
-          </select>
+          <AppSelect
+            v-model="month"
+            :options="monthFilterOptions"
+            title="选择月份时令"
+            variant="compact"
+          />
         </label>
         <label>
           <span>
             <AppIcon name="users" :size="11" />
             科室方向
           </span>
-          <select v-model="dept">
-            <option value="all">全部科室</option>
-            <option v-for="item in catalog.departments()" :key="item" :value="item">
-              {{ item }}
-            </option>
-          </select>
+          <AppSelect
+            v-model="dept"
+            :options="departmentFilterOptions"
+            title="选择科室方向"
+            variant="compact"
+          />
         </label>
       </div>
 
@@ -228,6 +228,7 @@ import { currentMonth as getCurrentMonth } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertCard from "@/components/ExpertCard.vue";
 import CityPicker from "@/components/CityPicker.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "ExpertsPage" });
 usePageScroll("Experts");
@@ -287,6 +288,17 @@ const monthOptions = Array.from({ length: 12 }, (_, index) => {
     season: catalog.seasonal.find((item) => Number(item.month) === value)?.season || ""
   };
 });
+const monthFilterOptions = computed(() => [
+  { value: 0, label: "不筛选月令" },
+  ...monthOptions.map((item) => ({
+    value: item.month,
+    label: `${item.month}月 · ${item.season}`
+  }))
+]);
+const departmentFilterOptions = computed(() => [
+  { value: "all", label: "全部科室" },
+  ...catalog.departments().map((item) => ({ value: item, label: item }))
+]);
 const hospitalId = computed(() => catalog.currentHospital?.id || "");
 const baseOptions = computed(() => ({
   hospitalId: hospitalId.value,

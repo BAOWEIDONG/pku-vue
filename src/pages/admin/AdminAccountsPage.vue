@@ -107,23 +107,21 @@
       </label>
       <label class="form-field">
         <span>角色 <em>*</em></span>
-        <span class="form-select">
-          <select v-model="draft.role" @change="onRoleChange">
-            <option value="operator">医院运营 / 项目负责人</option>
-            <option v-if="session.isSuperadmin" value="superadmin">超级管理员</option>
-          </select>
-          <AppIcon name="chevronDown" :size="14" />
-        </span>
+        <AppSelect
+          v-model="draft.role"
+          :options="roleOptions"
+          title="选择角色"
+          @change="onRoleChange"
+        />
       </label>
       <label v-if="draft.role === 'operator'" class="form-field">
         <span>绑定医院 <em>*</em></span>
-        <span class="form-select">
-          <select v-model="draft.hospitalId">
-            <option value="" disabled>请选择医院</option>
-            <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-          <AppIcon name="chevronDown" :size="14" />
-        </span>
+        <AppSelect
+          v-model="draft.hospitalId"
+          :options="hospitalOptions"
+          placeholder="请选择医院"
+          title="选择绑定医院"
+        />
       </label>
       <label class="form-field">
         <span>{{ draft.originalUsername ? "重置密码" : "初始密码" }} <em v-if="!draft.originalUsername">*</em></span>
@@ -153,6 +151,7 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/AppSelect.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 
@@ -163,6 +162,18 @@ const session = useSessionStore();
 const catalog = useCatalogStore();
 const booking = useBookingStore();
 const ui = useUiStore();
+const roleOptions = computed(() => [
+  { value: "operator", label: "医院运营 / 项目负责人" },
+  ...(session.isSuperadmin
+    ? [{ value: "superadmin", label: "超级管理员" }]
+    : [])
+]);
+const hospitalOptions = computed(() =>
+  catalog.activeHospitals.map((hospital) => ({
+    value: hospital.id,
+    label: hospital.name
+  }))
+);
 const editorOpen = ref(false);
 const draft = reactive({
   originalUsername: "",

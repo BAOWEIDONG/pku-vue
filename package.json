@@ -9,8 +9,10 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "mock": "node mock-server/index.mjs",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "vitest run tests/unit",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "verify": "npm test && npm run build"
   },
   "dependencies": {
     "pinia": "3.0.3",

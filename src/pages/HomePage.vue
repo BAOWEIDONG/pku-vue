@@ -31,25 +31,15 @@
               <small>{{ hospitalMeta }}</small>
             </span>
             <span class="hero-hospital__select-wrap">
-              <span class="hero-hospital__selected-name" :title="currentHospitalName">
-                {{ currentHospitalName }}
-              </span>
-              <select
-                :value="catalog.currentHospital?.id || ''"
+              <AppSelect
+                :model-value="catalog.currentHospital?.id || ''"
+                :options="hospitalOptions"
+                :placeholder="currentHospitalName"
+                title="切换履约医院"
                 aria-label="切换履约医院"
+                variant="hero"
                 @change="selectHospital"
-              >
-                <option
-                  v-for="hospital in catalog.activeHospitals"
-                  :key="hospital.id"
-                  :value="hospital.id"
-                >
-                  {{ hospital.name }}
-                </option>
-              </select>
-              <span class="hero-hospital__chevron">
-                <AppIcon name="chevronDown" :size="13" />
-              </span>
+              />
             </span>
           </span>
           <button
@@ -242,6 +232,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import ExpertMini from "@/components/ExpertMini.vue";
 import SeasonalBanner from "@/components/SeasonalBanner.vue";
 import CityPicker from "@/components/CityPicker.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "HomePage" });
 usePageScroll("Home");
@@ -256,6 +247,12 @@ const currentMonth = computed(() => getCurrentMonth());
 const currentHospital = computed(() => catalog.currentHospital);
 const currentHospitalName = computed(
   () => currentHospital.value?.name || "请选择医院"
+);
+const hospitalOptions = computed(() =>
+  catalog.activeHospitals.map((hospital) => ({
+    value: hospital.id,
+    label: hospital.name
+  }))
 );
 const hasManualCity = computed(
   () => catalog.preferences.locationStatus === "manual"
@@ -360,8 +357,8 @@ const flowSteps = [
   { title: "活动执行", desc: "双方按最终方案执行，完成后归档。" }
 ];
 
-function selectHospital(event) {
-  catalog.selectHospital(event.target.value);
+function selectHospital(value) {
+  catalog.selectHospital(value);
 }
 
 function onCitySelected() {

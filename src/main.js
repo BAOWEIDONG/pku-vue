@@ -1,7 +1,10 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
-import router, { prefetchPrimaryRoutes } from "./router";
+import router, {
+  prefetchPrimaryRoutes,
+  redirectStartupEntry
+} from "./router";
 import { ensureDemoRecords, ensureSeedData } from "./data/bootstrap";
 import { useSessionStore } from "./stores/session";
 import { useCatalogStore } from "./stores/catalog";
@@ -10,6 +13,7 @@ import { isApiMode } from "./config/runtime";
 import { onUnauthorized } from "./services/http";
 import "./assets/legacy-ui.css";
 import "./assets/app.css";
+import "./assets/components/app-select.css";
 
 if (!isApiMode()) {
   ensureSeedData();
@@ -57,6 +61,8 @@ async function bootstrap() {
     console.error("初始化接口数据失败", error);
   }
   app.mount("#app");
+  await router.isReady();
+  await redirectStartupEntry();
   schedulePrefetch();
 }
 

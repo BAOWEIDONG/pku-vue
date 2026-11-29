@@ -76,7 +76,7 @@
             {{ countdown > 0 ? `${countdown}s` : "获取验证码" }}
           </button>
         </div>
-        <span class="field-help">演示环境验证码固定为 888888。</span>
+        <span v-if="demoMode" class="field-help">演示环境验证码固定为 888888。</span>
       </div>
 
       <label class="check-row">
@@ -89,7 +89,7 @@
         <AppIcon v-if="!loading" name="arrowRight" :size="15" />
       </button>
 
-      <button class="demo-login" type="button" @click="demoLogin">
+      <button v-if="demoMode" class="demo-login" type="button" @click="demoLogin">
         <span>
           <small>机构演示账号 · 仅限已开通手机号</small>
           <strong>13800000001 · 验证码 888888</strong>
@@ -102,7 +102,8 @@
 
       <p class="auth-tip">
         <AppIcon name="shield" :size="12" />
-        机构手机号由集团超级管理员开通，未配置的手机号无法登录。演示验证码固定为 888888。
+        机构手机号由集团超级管理员开通，未配置的手机号无法登录。
+        <template v-if="demoMode">演示验证码固定为 888888。</template>
       </p>
     </div>
   </div>
@@ -113,7 +114,7 @@ import { onBeforeUnmount, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "@/stores/session";
 import { useBookingStore } from "@/stores/booking";
-import { isApiMode } from "@/config/runtime";
+import { isApiMode, isDemoMode } from "@/config/runtime";
 import { useUiStore } from "@/stores/ui";
 import { logoUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
@@ -122,6 +123,7 @@ const router = useRouter();
 const route = useRoute();
 const session = useSessionStore();
 const ui = useUiStore();
+const demoMode = isDemoMode();
 const phone = ref("");
 const code = ref("");
 const agree = ref(false);
@@ -143,7 +145,9 @@ async function sendCode() {
     return;
   }
   countdown.value = 60;
-  ui.success("验证码已发送，演示验证码为 888888");
+  ui.success(
+    demoMode ? "验证码已发送，演示验证码为 888888" : "验证码已发送，请注意查收"
+  );
   timer = window.setInterval(() => {
     countdown.value -= 1;
     if (countdown.value <= 0) {

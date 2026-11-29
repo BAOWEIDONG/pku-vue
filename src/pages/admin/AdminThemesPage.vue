@@ -1,14 +1,6 @@
 <template>
   <div class="admin-themes-page">
-    <div v-if="session.isSuperadmin" class="admin-scope">
-      <label><AppIcon name="building" :size="13" /> 医院范围</label>
-      <select :value="hospitalId" @change="onHospitalChange">
-        <option value="" disabled>请选择医院</option>
-        <option v-for="item in catalog.activeHospitals" :key="item.id" :value="item.id">
-          {{ item.name }}
-        </option>
-      </select>
-    </div>
+    <AdminHospitalScope route-name="AdminThemes" :include-all="false" />
 
     <div v-if="!hospitalId" class="empty-state">
       <span class="empty-state__icon"><AppIcon name="building" :size="26" /></span>
@@ -63,14 +55,14 @@ import { usePageScroll } from "@/composables/usePageScroll";
 import { assetUrl } from "@/utils/assets";
 import AppIcon from "@/components/AppIcon.vue";
 import AdminThemeEditorSheet from "@/components/admin/AdminThemeEditorSheet.vue";
+import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
 
 defineOptions({ name: "AdminThemes" });
 usePageScroll("AdminThemes");
 
 const catalog = useCatalogStore();
 const session = useSessionStore();
-const { scopeHospitalId: hospitalId, setScope } =
-  useAdminScope("AdminThemes");
+const { scopeHospitalId: hospitalId } = useAdminScope("AdminThemes");
 const themes = computed(() => catalog.themesForHospital(hospitalId.value));
 const hospitalName = computed(
   () => catalog.hospitalById(hospitalId.value)?.name || "当前医院"
@@ -87,10 +79,6 @@ function coverageSummary(theme) {
   if (!labels.length) return "待配置";
   if (labels.length <= 2) return labels.join(" / ");
   return `${labels.slice(0, 2).join(" / ")} 等 ${labels.length} 地`;
-}
-
-function onHospitalChange(event) {
-  setScope(event.target.value);
 }
 
 function openEditor(id) {

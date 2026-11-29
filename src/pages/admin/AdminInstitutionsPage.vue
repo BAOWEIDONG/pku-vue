@@ -163,10 +163,11 @@
       <div class="field-row">
         <div class="field">
           <label>机构类型 <span>选填</span></label>
-          <select v-model="draft.orgType">
-            <option value="">待机构登录后选择</option>
-            <option v-for="item in INSTITUTION_TYPES" :key="item" :value="item">{{ item }}</option>
-          </select>
+          <AppSelect
+            v-model="draft.orgType"
+            :options="accountOrgTypeOptions"
+            title="选择机构类型"
+          />
         </div>
         <div class="field">
           <label>职务 <span>选填</span></label>
@@ -208,21 +209,19 @@
       <div class="form-grid-2">
         <label class="form-field">
           <span>机构类型 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="orgDraft.type">
-              <option v-for="item in INSTITUTION_TYPES" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="14" />
-          </span>
+          <AppSelect
+            v-model="orgDraft.type"
+            :options="INSTITUTION_TYPES"
+            title="选择机构类型"
+          />
         </label>
         <label class="form-field">
           <span>所在省份</span>
-          <span class="form-select">
-            <select v-model="orgDraft.region">
-              <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="14" />
-          </span>
+          <AppSelect
+            v-model="orgDraft.region"
+            :options="provinces"
+            title="选择所在省份"
+          />
         </label>
       </div>
       <label class="switch-row">
@@ -249,6 +248,7 @@ import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import OrgPicker from "@/components/OrgPicker.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "AdminInstitutions" });
 usePageScroll("AdminInstitutions");
@@ -259,6 +259,10 @@ const organizations = useOrganizationStore();
 const ui = useUiStore();
 const data = getChinaCities();
 const provinces = Object.keys(data);
+const accountOrgTypeOptions = [
+  { value: "", label: "待机构登录后选择" },
+  ...INSTITUTION_TYPES.map((item) => ({ value: item, label: item }))
+];
 const mode = ref("accounts");
 const orgSearch = ref("");
 const editorOpen = ref(false);

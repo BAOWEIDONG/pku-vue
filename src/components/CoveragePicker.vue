@@ -12,19 +12,24 @@
     </div>
     <div class="coverage-picker__controls">
       <label class="form-select">
-        <select v-model="province" @change="onProvinceChange">
-          <option value="" disabled>选择省份</option>
-          <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-        </select>
-        <AppIcon name="chevronDown" :size="14" />
+        <AppSelect
+          v-model="province"
+          :options="provinces"
+          placeholder="选择省份"
+          title="选择省份"
+          variant="plain"
+          @change="onProvinceChange"
+        />
       </label>
       <label class="form-select">
-        <select v-model="city" :disabled="!province">
-          <option value="" disabled>选择城市</option>
-          <option value="__province__">全省（{{ province || "当前省" }}）</option>
-          <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
-        </select>
-        <AppIcon name="chevronDown" :size="14" />
+        <AppSelect
+          v-model="city"
+          :options="cityOptions"
+          placeholder="选择城市"
+          title="选择城市"
+          variant="plain"
+          :disabled="!province"
+        />
       </label>
       <button type="button" class="btn btn--soft btn--sm" :disabled="!province || !city" @click="add">
         <AppIcon name="plus" :size="14" /> 添加
@@ -43,6 +48,7 @@
 import { computed, ref } from "vue";
 import { getChinaCities } from "@/data/bootstrap";
 import AppIcon from "./AppIcon.vue";
+import AppSelect from "./AppSelect.vue";
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
@@ -61,6 +67,10 @@ const initialProvince = provinces.includes(props.defaultProvince)
 const province = ref(initialProvince);
 const city = ref(data[province.value]?.[0] || "");
 const cities = computed(() => data[province.value] || []);
+const cityOptions = computed(() => [
+  { value: "__province__", label: `全省（${province.value || "当前省"}）` },
+  ...cities.value.map((item) => ({ value: item, label: item }))
+]);
 
 function onProvinceChange() {
   city.value = cities.value[0] || "";

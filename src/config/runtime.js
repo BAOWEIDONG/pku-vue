@@ -22,3 +22,7 @@ export const runtimeConfig = Object.freeze({
 export function isApiMode() {
   return runtimeConfig.apiMode === "api";
 }
+
+export function isDemoMode() {
+  return runtimeConfig.apiMode === "demo";
+}

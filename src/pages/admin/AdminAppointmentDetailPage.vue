@@ -107,13 +107,14 @@
       <div class="form-section-title-row">
         <h2>活动方案</h2>
         <label v-if="templates.length" class="template-picker">
-          <select @change="applyTemplate">
-            <option value="">导入方案模版</option>
-            <option v-for="item in templates" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </option>
-          </select>
-          <AppIcon name="chevronDown" :size="14" />
+          <AppSelect
+            :model-value="''"
+            :options="templateOptions"
+            placeholder="导入方案模版"
+            title="导入方案模版"
+            variant="compact"
+            @change="applyTemplate"
+          />
         </label>
       </div>
       <div class="admin-plan-form">
@@ -325,6 +326,7 @@ import { useSheetDrag } from "@/composables/useSheetDrag";
 import { copyText } from "@/utils/clipboard";
 import { formatDateZh, formatDateTime } from "@/utils/date";
 import AppIcon from "@/components/AppIcon.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -352,6 +354,9 @@ const addressText = computed(() => {
 const internalNote = computed(() => appointment.value?.internalNote || "");
 const templates = computed(() =>
   booking.availableTemplates(appointment.value?.hospitalId)
+);
+const templateOptions = computed(() =>
+  templates.value.map((item) => ({ value: item.id, label: item.name }))
 );
 const planDraft = reactive({
   activityTheme: "",
@@ -403,9 +408,7 @@ async function accept() {
   else ui.success("接单成功，您已成为项目负责人");
 }
 
-function applyTemplate(event) {
-  const id = event.target.value;
-  event.target.value = "";
+function applyTemplate(id) {
   const template = templates.value.find((item) => item.id === id);
   if (!template) return;
   Object.assign(planDraft, {

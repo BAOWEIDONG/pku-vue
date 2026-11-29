@@ -117,21 +117,20 @@
       <div class="form-grid-2">
         <label class="form-field">
           <span>省份 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="hospitalDraft.province" @change="onProvinceChange">
-              <option v-for="item in provinces" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="14" />
-          </span>
+          <AppSelect
+            v-model="hospitalDraft.province"
+            :options="provinces"
+            title="选择省份"
+            @change="onProvinceChange"
+          />
         </label>
         <label class="form-field">
           <span>城市 <em>*</em></span>
-          <span class="form-select">
-            <select v-model="hospitalDraft.city">
-              <option v-for="item in cities" :key="item" :value="item">{{ item }}</option>
-            </select>
-            <AppIcon name="chevronDown" :size="14" />
-          </span>
+          <AppSelect
+            v-model="hospitalDraft.city"
+            :options="cities"
+            title="选择城市"
+          />
         </label>
       </div>
       <label class="form-field">
@@ -205,12 +204,11 @@
       </div>
       <label v-if="accountDraft.role === 'operator'" class="form-field">
         <span>所属医院 <em>*</em></span>
-        <span class="form-select">
-          <select v-model="accountDraft.hospitalId">
-            <option v-for="item in hospitals" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-          <AppIcon name="chevronDown" :size="14" />
-        </span>
+        <AppSelect
+          v-model="accountDraft.hospitalId"
+          :options="hospitalOptions"
+          title="选择所属医院"
+        />
       </label>
       <div class="form-grid-2">
         <label class="form-field">
@@ -255,6 +253,7 @@ import { useUiStore } from "@/stores/ui";
 import { usePageScroll } from "@/composables/usePageScroll";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import AppSelect from "@/components/AppSelect.vue";
 
 defineOptions({ name: "AdminHospitals" });
 usePageScroll("AdminHospitals");
@@ -294,11 +293,17 @@ const accountRoles = [
   { id: "superadmin", label: "超级管理员", desc: "拥有全局权限，可配置医院、账号与全部号源。" }
 ];
 const cities = computed(() => data[hospitalDraft.province] || []);
-const mapPreviewUrl = computed(() =>
-  amapMarkerUrl(hospitalDraft.lat, hospitalDraft.lng, hospitalDraft.name)
-);
 const hospitals = computed(() =>
   catalog.hospitals.filter((item) => item.active !== false)
+);
+const hospitalOptions = computed(() =>
+  hospitals.value.map((hospital) => ({
+    value: hospital.id,
+    label: hospital.name
+  }))
+);
+const mapPreviewUrl = computed(() =>
+  amapMarkerUrl(hospitalDraft.lat, hospitalDraft.lng, hospitalDraft.name)
 );
 const superadmins = computed(() =>
   session.adminAccounts

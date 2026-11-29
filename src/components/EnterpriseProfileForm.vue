@@ -15,14 +15,11 @@
       />
       <label class="form-field">
         <span>机构类型 <em>*</em></span>
-        <span class="form-select">
-          <select v-model="draft.orgType">
-            <option v-for="item in INSTITUTION_TYPES" :key="item" :value="item">
-              {{ item }}
-            </option>
-          </select>
-          <AppIcon name="chevronDown" :size="15" />
-        </span>
+        <AppSelect
+          v-model="draft.orgType"
+          :options="INSTITUTION_TYPES"
+          title="选择机构类型"
+        />
       </label>
       <label class="form-field">
         <span>职务</span>
@@ -79,6 +76,7 @@ import { INSTITUTION_TYPES } from "@/constants";
 import { useCatalogStore } from "@/stores/catalog";
 import { cityName, provinceName } from "@/utils/coverage";
 import AppIcon from "./AppIcon.vue";
+import AppSelect from "./AppSelect.vue";
 import OrgPicker from "./OrgPicker.vue";
 import { useOrganizationStore } from "@/stores/organizations";
 

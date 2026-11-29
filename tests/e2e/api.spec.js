@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import {
+  chooseAppSelect,
+  DEMO_CLIENT,
+  expectCleanRuntime,
+  loginAdmin,
+  loginClient,
+  monitorRuntime,
+  openAdminTab
+} from "./helpers";
+
+test.describe("API mode with contract-compatible Mock server", () => {
+  test("production login hides demo helpers and keeps the session after reload", async ({
+    page
+  }) => {
+    const runtime = monitorRuntime(page);
+    await page.goto("/pku-vue/#/login");
+
+    await expect(page.locator("#login-phone")).toBeVisible();
+    await expect(page.locator(".demo-login")).toHaveCount(0);
+    await expect(page.locator(".field-help")).toHaveCount(0);
+
+    await loginClient(page);
+    await page.goto("/pku-vue/#/experts");
+    await expect(page.locator(".expert-card").first()).toBeVisible();
+
+    await page.goto("/pku-vue/#/me");
+    await expect(page.locator(".me-screen")).toBeVisible();
+    await expect(page.locator(".profile-hero__phone")).toContainText(
+      DEMO_CLIENT.phone
+    );
+    await page.reload();
+    await expect(page.locator(".me-screen")).toBeVisible();
+    await expect(page.locator(".profile-hero__phone")).toContainText(
+      DEMO_CLIENT.phone
+    );
+
+    await expectCleanRuntime(runtime);
+  });
+
+  test("admin API session restores, hospital scope is available, and slots load", async ({
+    page
+  }) => {
+    const runtime = monitorRuntime(page);
+    await page.goto("/pku-vue/#/admin/login");
+    await expect(page.locator(".admin-login__demo")).toHaveCount(0);
+    await loginAdmin(page);
+
+    await expect(page.locator(".admin-scope .app-select__control")).toBeVisible();
+    await page.locator(".admin-scope .app-select__control").click();
+    await expect
+      .poll(
+        () => page.locator('.app-select-sheet [role="option"]').count(),
+        { timeout: 8_000 }
+      )
+      .toBeGreaterThan(8);
+    await page.locator(".app-select-backdrop").click({ position: { x: 10, y: 10 } });
+
+    await openAdminTab(page, "号源");
+    await expect(page.locator(".admin-page-head h1")).toHaveText("号源配置");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await expect(page.locator(".slot-calendar")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".slot-calendar")).toBeVisible();
+    await expect(page.locator(".admin-scope .app-select__value")).toContainText(
+      "北京大学国际医院"
+    );
+
+    await expectCleanRuntime(runtime);
+  });
+});

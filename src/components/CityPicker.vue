@@ -10,23 +10,25 @@
       <div class="city-picker__controls">
         <label class="select-field">
           <span>省份</span>
-          <select v-model="province" @change="onProvinceChange">
-            <option value="" disabled>请选择省份</option>
-            <option v-for="item in provinces" :key="item" :value="item">
-              {{ item }}
-            </option>
-          </select>
-          <AppIcon name="chevronDown" :size="15" />
+          <AppSelect
+            v-model="province"
+            :options="provinces"
+            placeholder="请选择省份"
+            title="选择省份"
+            variant="plain"
+            @change="onProvinceChange"
+          />
         </label>
         <label class="select-field">
           <span>城市</span>
-          <select v-model="city" :disabled="!province">
-            <option value="" disabled>请选择城市</option>
-            <option v-for="item in cities" :key="item" :value="item">
-              {{ item }}
-            </option>
-          </select>
-          <AppIcon name="chevronDown" :size="15" />
+          <AppSelect
+            v-model="city"
+            :options="cities"
+            placeholder="请选择城市"
+            title="选择城市"
+            variant="plain"
+            :disabled="!province"
+          />
         </label>
       </div>
       <div class="quick-city">
@@ -71,6 +73,7 @@ import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import AppIcon from "./AppIcon.vue";
 import BottomSheet from "./BottomSheet.vue";
+import AppSelect from "./AppSelect.vue";
 
 const props = defineProps({ modelValue: Boolean });
 const emit = defineEmits(["update:modelValue", "selected", "located"]);
