@@ -207,7 +207,7 @@
               <span>
                 <AppIcon name="shield" :size="13" />
                 剩余 {{ Math.max(0, daysLeft) }} 天 · 取消需提前
-                {{ tierMeta(appointment.tier).cancelDays }} 天
+                {{ cancelDays }} 天
               </span>
               <div>
                 <button type="button" class="btn btn--ghost btn--sm" @click="revisionOpen = true">
@@ -266,7 +266,7 @@
     <BottomSheet v-model="cancelOpen" title="取消预约" eyebrow="请确认取消规则">
       <div class="cancel-window-card">
         <strong>{{ tierMeta(appointment.tier).short }}医生取消规则</strong>
-        <p>需至少提前 {{ tierMeta(appointment.tier).cancelDays }} 天取消，当前距活动 {{ daysLeft }} 天。</p>
+        <p>需至少提前 {{ cancelDays }} 天取消，当前距活动 {{ daysLeft }} 天。</p>
       </div>
       <label class="form-field">
         <span>取消原因 <em>*</em></span>
@@ -413,13 +413,16 @@ const daysLeft = computed(() =>
     ? daysBetween(startOfDay(), appointment.value.date)
     : 0
 );
+const cancelDays = computed(() =>
+  appointment.value ? booking.cancelDaysFor(appointment.value) : 0
+);
 const canCancelState = computed(() =>
   appointment.value ? booking.canCancel(appointment.value) : { ok: false }
 );
 const cancelRuleHint = computed(() => {
   if (!appointment.value) return "";
   const meta = tierMeta(appointment.value.tier);
-  return `${meta.short}医生：需提前 ${meta.cancelDays} 天取消；当前距活动 ${Math.max(
+  return `${meta.short}医生：需提前 ${cancelDays.value} 天取消；当前距活动 ${Math.max(
     0,
     daysLeft.value
   )} 天。`;

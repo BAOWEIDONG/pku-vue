@@ -10,8 +10,7 @@ import {
   DEFAULT_PLAN_TEMPLATES,
   DEMO_PROFILE,
   POSTER_SEEDS,
-  SEASON_IMAGES,
-  TIERS
+  SEASON_IMAGES
 } from "@/constants";
 import { addDays, isoDate, startOfDay, uid } from "@/utils/date";
 import {
@@ -20,6 +19,10 @@ import {
   cityName,
   unique
 } from "@/utils/coverage";
+import {
+  expertLeadDays,
+  withExpertDayPolicy
+} from "@/utils/expert";
 
 const HOSPITAL_ALIASES = {
   pkuih: ["北京大学国际医院", "北大医疗国际医院"],
@@ -76,29 +79,32 @@ export function normalizeHospitals() {
 }
 
 export function normalizeExperts() {
-  return expertsRaw.map((expert) => ({
-    ...expert,
-    name: expert.name,
-    published: expert.active !== false,
-    active: expert.active !== false,
-    gender: ["male", "female"].includes(expert.gender)
-      ? expert.gender
-      : "neutral",
-    avatar:
-      expert.photo ||
-      (expert.gender === "female"
-        ? "assets/avatars/doctor-female.svg"
-        : expert.gender === "male"
-          ? "assets/avatars/doctor-male.svg"
-          : "assets/avatars/doctor-neutral.svg"),
-    coverageCities: normalizeCoverageCities(expert.coverageCities),
-    coverageRegions: normalizeCoverageCities(
-      expert.coverageRegions || expert.coverageCities
-    ),
-    services: Array.isArray(expert.services) ? [...expert.services] : [],
-    leadDays: Number(expert.leadDays) || TIERS[expert.tier]?.leadDays || 7,
-    profileUrl: String(expert.profileUrl || "").trim()
-  }));
+  return expertsRaw.map((expert) => {
+    const leadDays = expertLeadDays(expert);
+    return withExpertDayPolicy({
+      ...expert,
+      name: expert.name,
+      published: expert.active !== false,
+      active: expert.active !== false,
+      gender: ["male", "female"].includes(expert.gender)
+        ? expert.gender
+        : "neutral",
+      avatar:
+        expert.photo ||
+        (expert.gender === "female"
+          ? "assets/avatars/doctor-female.svg"
+          : expert.gender === "male"
+            ? "assets/avatars/doctor-male.svg"
+            : "assets/avatars/doctor-neutral.svg"),
+      coverageCities: normalizeCoverageCities(expert.coverageCities),
+      coverageRegions: normalizeCoverageCities(
+        expert.coverageRegions || expert.coverageCities
+      ),
+      services: Array.isArray(expert.services) ? [...expert.services] : [],
+      leadDays,
+      profileUrl: String(expert.profileUrl || "").trim()
+    });
+  });
 }
 
 export function normalizeSeasonal() {
@@ -259,7 +265,7 @@ export function buildSlots(experts) {
   experts.forEach((expert, index) => {
     if (!expert.published) return;
     const map = {};
-    const lead = Math.max(1, Number(expert.leadDays) || 7);
+    const lead = expertLeadDays(expert);
     for (let offset = lead; offset <= lead + 100; offset += 1) {
       const date = addDays(today, offset);
       const day = date.getDay();

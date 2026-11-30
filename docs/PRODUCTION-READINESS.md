@@ -290,7 +290,9 @@ Mock API 只用于联调，不能直接生产：
 - 专家服务类型：`讲座`、`健康咨询`、`1V1报告解读`。
 - 号源维度：`expertId + date`，只到天，不分时段。
 - 可约起点：`today + expert.leadDays`。
-- `leadDays` 可在专家编辑中按梯队允许值下拉选择（大咖 30/45/60/90，主任 14/21/30/60，专业 7/10/14/30），不得低于梯队最低值。
+- `leadDays` 在专家编辑中为数字输入框，可自由填写整数，不得低于梯队最低预约期。
+- `cancelDays` 为独立的取消号源提前期，不得低于梯队最低取消期，且不得大于
+  `leadDays`；预约创建时写入快照，历史预约不因后续配置变化而改变规则。
 - 修改 `leadDays` 不删除历史号源，也不影响已确认预约；早于新可约起点的日期在前端置灰且不可预约。若后续调低提前期，历史号源按新规则重新变为可配置，需保留原数量。
 - 号源数量不得低于当天已预约数量。
 - 批量保存返回最新号源，前端必须用返回值刷新日历。
@@ -327,7 +329,7 @@ pending（待接单）
 - 院方点击接单后，当前登录运营人员写入项目负责人。
 - 已确认订单院方仍可修改，提交后回到 `review`，机构端必须重新出现确认按钮。
 - 方案更新后旧的推送复制记录失效。
-- 大咖取消需至少提前 30 天；主任和专业至少提前 7 天。
+- 取消窗口按预约快照 `cancelDays` 判断；旧数据缺失时按专家配置、梯队默认值逐级回退。
 
 ### 7.5 提需
 
@@ -365,13 +367,14 @@ VITE_API_MODE=api VITE_API_BASE_URL=http://localhost:4188/api/v1 npm run dev
 
 ```bash
 cp .env.production.example .env.production
-# 修改 VITE_API_BASE_URL、VITE_AMAP_KEY 等
+# 修改 VITE_API_BASE_URL、VITE_BASE_PATH、VITE_AMAP_KEY 等
 npm run build
 ```
 
 生产建议：
 
 - 前端与 `/api` 同域。
+- 独立域名根目录部署时 `VITE_BASE_PATH=/`；子目录部署必须与网关路径一致。
 - 静态资源走 CDN。
 - 后端启用 HTTPS、CORS 白名单、限流和安全响应头。
 - 不使用 GitHub Pages 承载生产后端。

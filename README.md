@@ -114,7 +114,8 @@ API 模式下登录页会隐藏演示验证码、演示账号与一键进入入�
 - 时令主题只展示覆盖当前城市的课题；当前城市无课题时不进入列表。
 - 非当前月份的主题与课题只允许浏览，不展示可预约入口。
 - 号源只配置到天，不区分上午/下午；数量不得低于当日已预约数。
-- 大咖医生取消需至少提前 30 天；主任专家和专业医生至少提前 7 天。
+- 专家可分别配置预约提前期与取消提前期，均为整数且取消提前期不能大于预约提前期。
+- 大咖默认提前 30 天预约/取消；主任默认提前 14 天预约、7 天取消；专业医生均默认 7 天。
 - 机构提交预约后不直接派单；院方接单后当前登录运营人员才成为项目对接人。
 - 集团企康办提需只进入超级管理员需求池。
 - 系统至少保留一个启用的超级管理员，当前登录超管不能停用自己。
@@ -155,6 +156,7 @@ VITE_AMAP_KEY=你的高德Web服务Key
 
 接口契约、字段级定义、错误码、状态机、权限矩阵与 store action 映射见：
 
+- [技术交接与解压启动说明](docs/TECHNICAL-HANDOFF.md)
 - [接口契约 API-CONTRACT.md](docs/API-CONTRACT.md)
 - [后端接入说明](docs/BACKEND-INTEGRATION.md)
 - [生产就绪与开发交接清单](docs/PRODUCTION-READINESS.md)
@@ -180,6 +182,10 @@ VITE_AMAP_KEY=你的高德Web服务Key
 5. 发布 `dist` 到 GitHub Pages
 
 首次部署需确认仓库 Pages 的 Build source 为 **GitHub Actions**。
+
+部署子路径由 `VITE_BASE_PATH` 控制。GitHub Pages 默认 `/pku-vue/`；
+独立域名根目录部署时在 `.env.production` 中设为 `/`。完整环境配置和 Nginx
+示例见 [技术交接说明](docs/TECHNICAL-HANDOFF.md)。
 
 ## 目录
 

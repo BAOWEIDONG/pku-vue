@@ -218,16 +218,44 @@
               ></textarea>
             </div>
 
-            <div class="field">
-              <label>预约提前期（天）</label>
-              <AppSelect
-                v-model="form.leadDays"
-                :options="leadDayOptions"
-                title="选择预约提前期"
-              />
-              <span class="field-help">
-                对应院方表格中的「预约时间 T+N」。可约日期从今天加该天数开始；修改后历史号源和已确认预约不会删除，早于新提前期的日期自动置灰不可预约。
-              </span>
+            <div class="field-row expert-policy-fields">
+              <div class="field">
+                <label>预约提前期（天） <em>*</em></label>
+                <div class="day-input">
+                  <input
+                    v-model.number="form.leadDays"
+                    type="number"
+                    inputmode="numeric"
+                    step="1"
+                    :min="tierMeta(form.tier).leadDays"
+                    placeholder="请输入天数"
+                  />
+                  <span>天</span>
+                </div>
+                <span class="field-help">
+                  可约日期从今天加该天数开始，最低
+                  {{ tierMeta(form.tier).leadDays }} 天，可直接填写整数。
+                </span>
+              </div>
+              <div class="field">
+                <label>取消号源提前期（天） <em>*</em></label>
+                <div class="day-input">
+                  <input
+                    v-model.number="form.cancelDays"
+                    type="number"
+                    inputmode="numeric"
+                    step="1"
+                    :min="tierMeta(form.tier).cancelDays"
+                    :max="form.leadDays"
+                    placeholder="请输入天数"
+                  />
+                  <span>天</span>
+                </div>
+                <span class="field-help">
+                  活动前少于该天数时不可取消，最低
+                  {{ tierMeta(form.tier).cancelDays }} 天，且不能大于预约提前期。
+                </span>
+              </div>
             </div>
 
             <label class="switch-row">
@@ -268,6 +296,11 @@ import {
   normalizeExclusiveCoverage,
   tierMeta
 } from "@/utils/coverage";
+import {
+  expertCancelDays,
+  expertLeadDays,
+  validateExpertDaySettings
+} from "@/utils/expert";
 import { compressImage } from "@/utils/image";
 import { useSheetDrag } from "@/composables/useSheetDrag";
 import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
@@ -354,25 +387,6 @@ const coverageCityOptions = computed(() => [
   },
   ...coverageCities.value.map((item) => ({ value: item, label: item }))
 ]);
-const leadDayOptions = computed(() => {
-  const minimum = tierMeta(form.tier).leadDays;
-  const presets = {
-    elite: [30, 45, 60, 90],
-    director: [14, 21, 30, 60],
-    specialist: [7, 10, 14, 30]
-  };
-  const values = new Set([
-    ...(presets[form.tier] || [minimum]),
-    Number(form.leadDays)
-  ]);
-  return [...values]
-    .filter(
-      (value) =>
-        Number.isFinite(value) && value >= minimum && value <= 90
-    )
-    .sort((left, right) => left - right)
-    .map((value) => ({ value, label: `${value} 天` }));
-});
 const avatarPreview = computed(() => {
   if (form.photoData) return form.photoData;
   if (form.photo) return assetUrl(form.photo);
@@ -442,7 +456,8 @@ function createBlank(expert = null) {
     ),
     specialty: expert?.specialty || "",
     intro: expert?.intro || "",
-    leadDays: Number(expert?.leadDays) || tierMeta(expert?.tier || "specialist").leadDays,
+    leadDays: expertLeadDays(expert || { tier: "specialist" }),
+    cancelDays: expertCancelDays(expert || { tier: "specialist" }),
     profileUrl: expert?.profileUrl || "",
     published: expert?.published !== false,
     photo,
@@ -490,10 +505,15 @@ function onHospitalChange() {
 }
 
 function onTierChange() {
-  const minimum = tierMeta(form.tier).leadDays;
-  if (!form.leadDays || Number(form.leadDays) < minimum) {
-    form.leadDays = minimum;
-  }
+  const meta = tierMeta(form.tier);
+  form.leadDays = Math.max(
+    meta.leadDays,
+    Number(form.leadDays) || meta.leadDays
+  );
+  form.cancelDays = Math.min(
+    form.leadDays,
+    Math.max(meta.cancelDays, Number(form.cancelDays) || meta.cancelDays)
+  );
 }
 
 function toggleService(id) {
@@ -570,11 +590,11 @@ function validate() {
   if (!form.coverageCities.length) return "请至少选择一个可履约属地。";
   if (!form.specialty) return "请填写擅长/专业优势。";
   if (!form.intro) return "请填写简介/履历。";
-  const minimum = tierMeta(form.tier).leadDays;
-  if (!form.leadDays || Number(form.leadDays) < minimum) {
-    return `${tierMeta(form.tier).short}医生预约提前期不得少于 ${minimum} 天。`;
-  }
-  return "";
+  return validateExpertDaySettings(
+    form.tier,
+    form.leadDays,
+    form.cancelDays
+  );
 }
 
 async function save() {
@@ -584,6 +604,8 @@ async function save() {
     return;
   }
   form.coverageCities = normalizeExclusiveCoverage(form.coverageCities);
+  form.leadDays = Number(form.leadDays);
+  form.cancelDays = Number(form.cancelDays);
   saving.value = true;
   const hospital = catalog.hospitalById(form.hospitalId);
   const fallback = defaultAvatarPath(form.gender, form.senior);
@@ -632,5 +654,40 @@ async function save() {
   background: #f1f6fd;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.expert-policy-fields {
+  align-items: start;
+}
+
+.day-input {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--line, rgba(30, 63, 102, 0.14));
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.day-input:focus-within {
+  border-color: var(--brand, #1f4e79);
+  box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.09);
+}
+
+.day-input input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.day-input span {
+  flex: none;
+  padding-right: 13px;
+  color: #64748b;
+  font-size: 12px;
 }
 </style>

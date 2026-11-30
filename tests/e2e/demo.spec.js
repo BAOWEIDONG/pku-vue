@@ -425,4 +425,43 @@ test.describe("Demo mode core journeys", () => {
 
     await expectCleanRuntime(runtime);
   });
+
+  test("expert editor accepts free numeric lead and cancellation days", async ({
+    page
+  }) => {
+    const runtime = monitorRuntime(page);
+    await loginAdmin(page);
+    await openAdminTab(page, "专家");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await page.locator(".doctor-admin-card").first().click();
+
+    const sheet = page.locator(".doctor-editor-sheet");
+    const leadInput = sheet.locator(".expert-policy-fields input").nth(0);
+    const cancelInput = sheet.locator(".expert-policy-fields input").nth(1);
+    await expect(leadInput).toHaveAttribute("type", "number");
+    await expect(cancelInput).toHaveAttribute("type", "number");
+
+    const currentLead = Number(await leadInput.inputValue());
+    const currentCancel = Number(await cancelInput.inputValue());
+    expect(currentLead).toBeGreaterThan(0);
+    expect(currentCancel).toBeGreaterThan(0);
+    expect(currentCancel).toBeLessThanOrEqual(currentLead);
+
+    await cancelInput.fill(String(currentLead + 1));
+    await sheet.getByRole("button", { name: "保存专家" }).click();
+    await expect(page.locator(".app-toast").last()).toContainText(
+      "取消提前期不能大于预约提前期"
+    );
+
+    const nextLead = currentLead + 5;
+    await leadInput.fill(String(nextLead));
+    await cancelInput.fill(String(nextLead));
+    await sheet.getByRole("button", { name: "保存专家" }).click();
+    await expect(page.locator(".app-toast").last()).toContainText("专家资料已更新");
+    await expect(page.locator(".doctor-admin-card").first()).toContainText(
+      `取消提前 ${nextLead} 天`
+    );
+
+    await expectCleanRuntime(runtime);
+  });
 });

@@ -66,7 +66,10 @@
             <strong class="hospital-name">{{ selectedExpert.hospital }}</strong>
             · {{ selectedExpert.deptTitle }}
           </span>
-          <small>提前 {{ selectedExpert.leadDays }} 天申请 · 按整天配置，不区分时段</small>
+          <small>
+            提前 {{ selectedExpert.leadDays }} 天申请 · 取消提前
+            {{ selectedExpert.cancelDays }} 天 · 按整天配置，不区分时段
+          </small>
         </div>
       </div>
 
@@ -229,7 +232,7 @@ import { useAdminScope } from "@/composables/useAdminScope";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { isoDate } from "@/utils/date";
 import { tierMeta } from "@/utils/coverage";
-import { expertThumbUrl } from "@/utils/expert";
+import { expertLeadDays, expertThumbUrl } from "@/utils/expert";
 import AppIcon from "@/components/AppIcon.vue";
 import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
 import AppSelect from "@/components/AppSelect.vue";
@@ -386,11 +389,7 @@ function addDays(value, count) {
 }
 
 function leadDateFor(doctor) {
-  const days = Math.max(
-    1,
-    Number(doctor.leadDays) || tierMeta(doctor.tier).leadDays
-  );
-  return addDays(today, days);
+  return addDays(today, expertLeadDays(doctor));
 }
 
 function availableDays(doctor) {

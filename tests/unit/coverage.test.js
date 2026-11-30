@@ -24,10 +24,15 @@ describe("coverage matching", () => {
     expect(coverageMatches("山东省", "山东省", "青岛市")).toBe(true);
     expect(coverageMatches("山东省（全省）", "山东省", "济南市")).toBe(true);
     expect(coverageMatches("山东省（全省）", "江苏省", "南京市")).toBe(false);
+    expect(coverageMatches("北京市（全省）", "北京市", "北京市")).toBe(true);
+    expect(coverageMatches("北京市（全省）", "天津市", "天津市")).toBe(false);
     expect(coverageMatches("广东省", "广东省", "深圳市")).toBe(true);
+    expect(coverageMatches("广东省（全省）", "广东省", "珠海市")).toBe(true);
     expect(coverageMatches("广东省", "广西壮族自治区", "南宁市")).toBe(false);
     expect(coverageMatches("深圳", "广东省", "深圳市")).toBe(true);
     expect(coverageMatches("深圳", "广东省", "广州市")).toBe(false);
+    expect(coverageMatches("山东省内、省外", "山西省", "太原市")).toBe(true);
+    expect(coverageMatches("山东省内、省外", "山东省", "淄博市")).toBe(true);
   });
 
   it("matches an expert against any configured city or region", () => {

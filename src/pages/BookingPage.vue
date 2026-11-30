@@ -246,7 +246,8 @@
             </div>
             <p v-if="selectedExpert" class="booking-hint">
               <AppIcon name="clock" :size="12" />
-              {{ selectedExpert.leadDays }} 天预约周期；仅展示符合周期的可约日期。
+              {{ selectedExpert.leadDays }} 天预约周期 · 取消提前
+              {{ selectedExpert.cancelDays }} 天；仅展示符合周期的可约日期。
             </p>
           </div>
           <span v-if="sectionInvalid('doctor')" class="field-error-text">
@@ -594,6 +595,7 @@
             </div>
             <div class="doctor-hero__meta">
               <span><AppIcon name="clock" :size="12" />{{ previewDoctor.leadDays }} 天预约周期</span>
+              <span><AppIcon name="shield" :size="12" />取消提前 {{ previewDoctor.cancelDays }} 天</span>
               <span><AppIcon name="mapPin" :size="12" />{{ previewCoverage }}</span>
             </div>
           </header>

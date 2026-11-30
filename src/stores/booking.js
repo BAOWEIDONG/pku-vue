@@ -9,6 +9,7 @@ import {
 import { readStorage, writeStorage } from "@/repositories/storage";
 import { daysBetween, isoDate, startOfDay, uid } from "@/utils/date";
 import { supportsService, tierMeta } from "@/utils/coverage";
+import { appointmentCancelDays, expertCancelDays } from "@/utils/expert";
 import { useCatalogStore } from "./catalog";
 import { useSessionStore } from "./session";
 import { useUiStore } from "./ui";
@@ -184,17 +185,23 @@ export const useBookingStore = defineStore("booking", () => {
     ).length;
   }
 
+  function cancelDaysFor(appointment) {
+    if (!appointment) return 0;
+    const catalog = useCatalogStore();
+    const expert = catalog.expertById(appointment.doctorId);
+    return appointmentCancelDays(appointment, expert);
+  }
+
   function canCancel(appointment) {
     if (!appointment || !["pending", "planning", "review", "revision", "confirmed"].includes(appointment.status)) {
       return { ok: false, message: "当前预约状态不可取消。" };
     }
-    const tier = appointment.tier || "specialist";
-    const rule = tierMeta(tier).cancelDays;
+    const rule = cancelDaysFor(appointment);
     const days = daysBetween(startOfDay(), appointment.date);
     if (days < rule) {
       return {
         ok: false,
-        message: `${tierMeta(tier).short}医生需至少提前 ${rule} 天取消，当前距活动 ${
+        message: `${tierMeta(appointment.tier).short}医生需至少提前 ${rule} 天取消，当前距活动 ${
           days >= 0 ? days : 0
         } 天。`
       };
@@ -271,6 +278,8 @@ export const useBookingStore = defineStore("booking", () => {
       doctorName: expert.name,
       doctorTier: expert.tier,
       tier: expert.tier,
+      leadDays: expert.leadDays,
+      cancelDays: expertCancelDays(expert),
       date: draft.date,
       activityTheme: String(draft.activityTheme || "").trim(),
       participants: String(draft.participants || "").trim(),
@@ -928,6 +937,10 @@ export const useBookingStore = defineStore("booking", () => {
       doctorName: demand.matched.doctorName,
       doctorTier: expert?.tier || demand.matched.tier,
       tier: expert?.tier || demand.matched.tier,
+      leadDays: expert?.leadDays || 0,
+      cancelDays: expertCancelDays(expert || {
+        tier: demand.matched.tier
+      }),
       date: demand.matched.date,
       activityTheme: draft.activityTheme || demand.topic,
       participants: draft.participants || demand.participants,
@@ -1333,6 +1346,7 @@ export const useBookingStore = defineStore("booking", () => {
     appointmentById,
     demandById,
     bookedCount,
+    cancelDaysFor,
     canCancel,
     validateAppointmentDraft,
     createAppointment,

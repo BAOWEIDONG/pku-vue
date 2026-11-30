@@ -171,6 +171,7 @@ src/services/api.js → http.js → Spring Boot
   "specialty": "消化道肿瘤的综合及个体化治疗",
   "intro": "专家简介与履历",
   "leadDays": 30,
+  "cancelDays": 30,
   "photoCardUrl": "https://cdn.example.com/card.webp",
   "photoDetailUrl": "https://cdn.example.com/detail.webp",
   "published": true
@@ -189,6 +190,7 @@ expertId + date(YYYY-MM-DD) + hospitalId
 
 - `capacity >= bookedCount`。
 - `date >= today + expert.leadDays`。
+- `expert.leadDays` 与 `expert.cancelDays` 均为整数，且 `cancelDays <= leadDays`。
 - 医院运营只能修改 `hospitalId` 与账号授权医院一致的数据。
 - 批量保存需事务化，并返回每个专家/日期最终值。
 - 建议增加 `version` 字段做乐观锁，避免多个运营同时覆盖。
@@ -224,6 +226,7 @@ pending（待接单）
 - 医院运营只能操作本院预约；超级管理员可操作全部。
 - 方案每次更新写 `planUpdatedAt`，旧推送复制记录自动失效。
 - 取消时间校验以活动日期与当前日期计算整天差。
+- 取消窗口优先读取预约快照 `cancelDays`；缺失时回退专家当前配置，再回退梯队默认值。
 
 接口建议：
 

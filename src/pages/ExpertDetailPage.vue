@@ -31,6 +31,7 @@
         </div>
         <div class="doctor-hero__meta">
           <span><AppIcon name="clock" :size="12" />提前 {{ expert.leadDays }} 天申请</span>
+          <span><AppIcon name="shield" :size="12" />取消提前 {{ expert.cancelDays }} 天</span>
           <span><AppIcon name="mapPin" :size="12" />{{ coverageLabel }}</span>
           <span class="doctor-hero__avail" :class="canBook ? 'is-open' : 'is-full'">
             {{

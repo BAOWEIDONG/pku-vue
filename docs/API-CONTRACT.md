@@ -204,6 +204,7 @@
   "specialty": "消化道肿瘤的综合及个体化治疗",
   "intro": "专家简介与履历",
   "leadDays": 30,
+  "cancelDays": 30,
   "photoCard": "https://cdn.example.com/card.webp",
   "photoDetail": "https://cdn.example.com/detail.webp",
   "profileUrl": "https://www.pkuih.edu.cn/...",
@@ -214,6 +215,9 @@
 约束：
 
 - `tier`：`elite`（大咖，提前 30 天）/ `director`（主任，14 天）/ `specialist`（专业，7 天）。
+- `leadDays`：预约提前期，正整数，不得低于梯队最低预约期；支持自由填写，不限制为固定枚举。
+- `cancelDays`：取消号源提前期，正整数，不得低于梯队最低取消期，且不得大于
+  `leadDays`。创建预约时写入预约快照，后续专家配置调整不改变历史预约的取消规则。
 - `services` 枚举固定为 `讲座`、`健康咨询`、`1V1报告解读`，前端展示名分别为
   「健康讲座」「健康咨询」「1V1报告解读」。
 - `gender`：`male` / `female` / `neutral`，缺省使用中性医疗头像。
@@ -300,7 +304,8 @@ pending（待接单）
 2. 院方点击「接单」时，服务端写入当前登录运营的 `username/name/phone`。
 3. 方案每次更新刷新 `planUpdatedAt`，旧的推送复制记录自动失效。
 4. 已确认订单院方仍可修改方案，提交后回到 `review`，机构端必须重新出现「确认方案」。
-5. 取消窗口：`elite` ≥ 30 天；`director` / `specialist` ≥ 7 天。
+5. 取消窗口读取预约快照 `appointment.cancelDays`；旧数据缺失时依次回退
+   `expert.cancelDays`、梯队默认值（`elite` 30 天，`director` / `specialist` 7 天）。
 6. 机构申请修改：30 天周期订单院方接单后不可改；14 天周期仅 1 次。
 
 ### 接口清单

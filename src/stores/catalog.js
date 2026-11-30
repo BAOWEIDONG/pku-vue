@@ -14,6 +14,11 @@ import {
   normalizeExclusiveCoverage
 } from "@/utils/coverage";
 import { addDays, isoDate, startOfDay } from "@/utils/date";
+import {
+  expertCancelDays,
+  expertLeadDays,
+  withExpertDayPolicy
+} from "@/utils/expert";
 import { useBookingStore } from "./booking";
 import { useSessionStore } from "./session";
 import { isApiMode } from "@/config/runtime";
@@ -58,7 +63,9 @@ function readonlyWriteResult() {
 }
 
 export const useCatalogStore = defineStore("catalog", () => {
-  const experts = ref(readStorage(STORAGE_KEYS.experts, []));
+  const experts = ref(
+    readStorage(STORAGE_KEYS.experts, []).map(withExpertDayPolicy)
+  );
   const hospitals = ref(
     normalizeHospitalList(readStorage(STORAGE_KEYS.hospitals, []))
   );
@@ -162,7 +169,9 @@ export const useCatalogStore = defineStore("catalog", () => {
     if (data.hospitals?.length) {
       hospitals.value = normalizeHospitalList(data.hospitals);
     }
-    if (data.experts?.length) experts.value = data.experts;
+    if (data.experts?.length) {
+      experts.value = data.experts.map(withExpertDayPolicy);
+    }
     if (data.themes?.length) themes.value = data.themes;
     if (data.seasonal?.length) seasonal.value = data.seasonal;
     if (data.slots) slots.value = data.slots;
@@ -304,7 +313,7 @@ export const useCatalogStore = defineStore("catalog", () => {
     const booking = useBookingStore();
     const expert = expertById(expertId);
     if (!expert) return [];
-    const lead = Math.max(1, Number(expert.leadDays) || tierMeta(expert.tier).leadDays);
+    const lead = expertLeadDays(expert);
     const earliest = isoDate(addDays(startOfDay(), lead));
     const targetMonth = Number(options.month) || 0;
     const targetYear = Number(options.year) || 0;
@@ -536,7 +545,11 @@ export const useCatalogStore = defineStore("catalog", () => {
       published: draft.published !== false,
       active: draft.published !== false,
       leadDays:
-        Number(draft.leadDays) || tierMeta(draft.tier || "specialist").leadDays,
+        expertLeadDays(draft),
+      cancelDays: Math.min(
+        expertLeadDays(draft),
+        expertCancelDays(draft)
+      ),
       updatedAt: now,
       createdAt: existing?.createdAt || now
     };

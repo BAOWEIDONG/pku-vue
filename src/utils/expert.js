@@ -1,4 +1,5 @@
 import { assetUrl } from "./assets";
+import { TIERS } from "@/constants";
 
 const DEFAULT_AVATARS = {
   female: "assets/avatars/doctor-female.svg",
@@ -7,6 +8,66 @@ const DEFAULT_AVATARS = {
   maleSenior: "assets/avatars/doctor-male-senior.svg",
   neutral: "assets/avatars/doctor-neutral.svg"
 };
+
+function tierRule(tier) {
+  return TIERS[tier] || TIERS.specialist;
+}
+
+function integerValue(value) {
+  if (value === "" || value == null) return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
+export function expertLeadDays(expert = {}) {
+  const fallback = tierRule(expert?.tier).leadDays;
+  const value = integerValue(expert?.leadDays);
+  return value == null ? fallback : Math.max(fallback, value);
+}
+
+export function expertCancelDays(expert = {}) {
+  const fallback = tierRule(expert?.tier).cancelDays;
+  const value = integerValue(expert?.cancelDays);
+  return value == null ? fallback : Math.max(fallback, value);
+}
+
+export function withExpertDayPolicy(expert = {}) {
+  const leadDays = expertLeadDays(expert);
+  return {
+    ...expert,
+    leadDays,
+    cancelDays: Math.min(leadDays, expertCancelDays(expert))
+  };
+}
+
+export function appointmentCancelDays(appointment = {}, expert = null) {
+  const snapshot = integerValue(appointment?.cancelDays);
+  if (snapshot != null && snapshot >= 0) return snapshot;
+  return expertCancelDays(
+    expert || { tier: appointment?.tier || "specialist" }
+  );
+}
+
+/**
+ * 专家两个提前期都按整天填写。
+ * - 不得低于梯队最低预约/取消要求；
+ * - 取消提前期不能大于预约提前期，避免刚提交预约就进入不可取消窗口。
+ */
+export function validateExpertDaySettings(tier, leadDays, cancelDays) {
+  const meta = tierRule(tier);
+  const lead = integerValue(leadDays);
+  const cancel = integerValue(cancelDays);
+  if (lead == null || lead < meta.leadDays) {
+    return `${meta.short}医生预约提前期不得少于 ${meta.leadDays} 天，且必须为整数。`;
+  }
+  if (cancel == null || cancel < meta.cancelDays) {
+    return `${meta.short}医生取消提前期不得少于 ${meta.cancelDays} 天，且必须为整数。`;
+  }
+  if (cancel > lead) {
+    return "取消提前期不能大于预约提前期。";
+  }
+  return "";
+}
 
 export function expertAvatarUrl(expert) {
   if (!expert) return assetUrl(DEFAULT_AVATARS.neutral);

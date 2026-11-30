@@ -40,6 +40,7 @@
           <span class="doctor-admin-card__services">
             <span v-for="service in item.services" :key="service">{{ service }}</span>
             <i>提前 {{ item.leadDays }} 天申请</i>
+            <i>取消提前 {{ item.cancelDays }} 天</i>
             <i v-if="themeMonths(item).length">{{ themeMonths(item).length }} 个月令课题</i>
           </span>
         </span>

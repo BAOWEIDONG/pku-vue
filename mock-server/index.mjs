@@ -29,7 +29,54 @@ const hospitals = readJson("hospitals.json").map((item) => ({
   active: true,
   contactPhone: item.phone
 }));
-const experts = readJson("experts.json");
+const TIER_DAY_RULES = {
+  elite: { leadDays: 30, cancelDays: 30 },
+  director: { leadDays: 14, cancelDays: 7 },
+  specialist: { leadDays: 7, cancelDays: 7 }
+};
+
+function dayPolicy(expert = {}) {
+  const rule = TIER_DAY_RULES[expert.tier] || TIER_DAY_RULES.specialist;
+  const leadValue = Number(expert.leadDays);
+  const cancelValue = Number(expert.cancelDays);
+  const leadDays = Number.isInteger(leadValue)
+    ? Math.max(rule.leadDays, leadValue)
+    : rule.leadDays;
+  const cancelDays = Number.isInteger(cancelValue)
+    ? Math.max(rule.cancelDays, cancelValue)
+    : rule.cancelDays;
+  return {
+    leadDays,
+    cancelDays: Math.min(leadDays, cancelDays)
+  };
+}
+
+function dayPolicyError(expert = {}) {
+  const rule = TIER_DAY_RULES[expert.tier] || TIER_DAY_RULES.specialist;
+  const leadDays = Number(expert.leadDays);
+  const cancelDays = Number(expert.cancelDays);
+  if (
+    !Number.isInteger(leadDays) ||
+    leadDays < rule.leadDays
+  ) {
+    return `预约提前期不得少于 ${rule.leadDays} 天，且必须为整数。`;
+  }
+  if (
+    !Number.isInteger(cancelDays) ||
+    cancelDays < rule.cancelDays
+  ) {
+    return `取消提前期不得少于 ${rule.cancelDays} 天，且必须为整数。`;
+  }
+  if (cancelDays > leadDays) {
+    return "取消提前期不能大于预约提前期。";
+  }
+  return "";
+}
+
+const experts = readJson("experts.json").map((expert) => ({
+  ...expert,
+  ...dayPolicy(expert)
+}));
 const seasonal = readJson("seasonal.json");
 const themeRows = readJson("theme-matches.json");
 
@@ -198,7 +245,7 @@ function buildThemes() {
 function buildSlots() {
   const start = today();
   experts.forEach((expert) => {
-    const lead = Number(expert.leadDays) || (expert.tier === "elite" ? 30 : expert.tier === "director" ? 14 : 7);
+    const { leadDays: lead } = dayPolicy(expert);
     const map = {};
     for (let index = 0; index < 120; index += 1) {
       const date = addDays(start, index);
@@ -589,17 +636,53 @@ const server = http.createServer(async (req, res) => {
     if (path === "/slots/batch" && method === "PUT") {
       const session = requireAdminWrite(req, res);
       if (!session) return;
-      (body.slots || []).forEach(({ expertId, date, capacity }) => {
+      const rows = Array.isArray(body.slots) ? body.slots : [];
+      for (const { expertId, date, capacity } of rows) {
         const expert = experts.find((item) => item.id === expertId);
-        if (!expert) return;
-        if (!session.globalScope && expert.hospitalId !== session.hospitalId) return;
+        if (!expert) {
+          return fail(res, 404, `专家 ${expertId || ""} 不存在。`);
+        }
+        if (!session.globalScope && expert.hospitalId !== session.hospitalId) {
+          return fail(res, 403, "无权修改其他医院的专家号源。");
+        }
+        const capacityValue = Number(capacity);
+        if (!Number.isInteger(capacityValue) || capacityValue < 0) {
+          return fail(res, 400, "号源数量必须为大于等于 0 的整数。");
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) {
+          return fail(res, 400, "号源日期格式必须为 YYYY-MM-DD。");
+        }
+        if (date < addDays(today(), dayPolicy(expert).leadDays)) {
+          return fail(
+            res,
+            409,
+            "号源日期早于该专家当前预约提前期。",
+            "LEAD_DAYS_INVALID"
+          );
+        }
         const booked = appointments.filter(
           (item) =>
             item.doctorId === expertId &&
             item.date === date &&
             !["cancelled"].includes(item.status)
         ).length;
-        const next = Math.max(Number(capacity) || 0, booked);
+        if (capacityValue < booked) {
+          return fail(
+            res,
+            409,
+            `该日已有 ${booked} 个预约，号源数量不能低于已预约数。`,
+            "CAPACITY_BELOW_BOOKED"
+          );
+        }
+      }
+      rows.forEach(({ expertId, date, capacity }) => {
+        const booked = appointments.filter(
+          (item) =>
+            item.doctorId === expertId &&
+            item.date === date &&
+            !["cancelled"].includes(item.status)
+        ).length;
+        const next = Number(capacity);
         slots[expertId] = slots[expertId] || {};
         slots[expertId][date] = {
           capacity: next,
@@ -624,6 +707,17 @@ const server = http.createServer(async (req, res) => {
       const expert = experts.find((item) => item.id === body.doctorId);
       if (!expert) return fail(res, 400, "请选择可预约专家。", "EXPERT_REQUIRED");
       if (!body.date) return fail(res, 400, "请选择可预约日期。", "DATE_REQUIRED");
+      if (
+        !body.demandId &&
+        body.date < addDays(today(), dayPolicy(expert).leadDays)
+      ) {
+        return fail(
+          res,
+          409,
+          "所选日期早于该专家预约提前期。",
+          "LEAD_DAYS_INVALID"
+        );
+      }
       const cell = slots[expert.id]?.[body.date];
       if (!body.demandId && (!cell || cell.remaining <= 0)) {
         return fail(res, 409, "所选日期号源已约满，请重新选择。", "SLOT_FULL");
@@ -658,7 +752,9 @@ const server = http.createServer(async (req, res) => {
         hospitalName: hospital?.name || body.hospitalName || "",
         doctorName: expert.name,
         tier: expert.tier,
-        doctorTier: expert.tier
+        doctorTier: expert.tier,
+        leadDays: dayPolicy(expert).leadDays,
+        cancelDays: dayPolicy(expert).cancelDays
       };
       if (body.demandId) {
         const demand = demands.find((item) => item.id === body.demandId);
@@ -765,7 +861,12 @@ const server = http.createServer(async (req, res) => {
         const days = Math.round(
           (new Date(appointment.date) - new Date(today())) / 86400000
         );
-        const rule = appointment.tier === "elite" ? 30 : 7;
+        const expert = experts.find(
+          (item) => item.id === appointment.doctorId
+        );
+        const rule = Number.isInteger(Number(appointment.cancelDays))
+          ? Math.max(0, Number(appointment.cancelDays))
+          : dayPolicy(expert || { tier: appointment.tier }).cancelDays;
         if (days < rule) {
           return fail(res, 409, `需至少提前 ${rule} 天取消。`, "CANCEL_WINDOW");
         }
@@ -947,8 +1048,17 @@ const server = http.createServer(async (req, res) => {
     if (path === "/admin/experts" && method === "POST") {
       const session = requireAdminWrite(req, res);
       if (!session) return;
+      const baseTier = body.tier || "specialist";
+      const candidate = {
+        ...dayPolicy({ tier: baseTier }),
+        tier: baseTier,
+        ...body
+      };
+      const policyError = dayPolicyError(candidate);
+      if (policyError) return fail(res, 400, policyError, "EXPERT_POLICY_INVALID");
       const expert = {
-        ...body,
+        ...candidate,
+        ...dayPolicy(candidate),
         id: body.id || `doctor-${Date.now()}`,
         published: body.published !== false
       };
@@ -963,7 +1073,12 @@ const server = http.createServer(async (req, res) => {
       const expert = experts.find((item) => item.id === parts[2]);
       if (!expert) return fail(res, 404, "专家不存在。");
       if (method === "PATCH") {
-        Object.assign(expert, body);
+        const candidate = { ...expert, ...body };
+        const policyError = dayPolicyError(candidate);
+        if (policyError) {
+          return fail(res, 400, policyError, "EXPERT_POLICY_INVALID");
+        }
+        Object.assign(expert, body, dayPolicy(candidate));
         return ok(res, expert);
       }
       if (method === "DELETE") {
