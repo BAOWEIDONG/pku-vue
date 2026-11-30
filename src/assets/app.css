@@ -767,6 +767,56 @@ body {
   margin-top: 28px;
 }
 
+.hero__meta-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.font-scale-switch {
+  display: inline-flex;
+  height: 32px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+}
+
+.font-scale-switch button {
+  display: inline-flex;
+  min-width: 40px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10px;
+  font-weight: 720;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.font-scale-switch button.is-active {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 8px rgba(1, 13, 33, 0.18);
+  color: #0b318f;
+}
+
 .hero-kicker {
   display: inline-flex;
   height: 27px;
@@ -8180,6 +8230,315 @@ body {
 .is-muted {
   color: #718096 !important;
   font-weight: 600 !important;
+}
+
+/* =========================================================
+   Readable type floor
+   Only enabled by the home-page Standard / Large switch.
+   ========================================================= */
+html.is-large-type :where(body) small {
+  font-size: 12.5px !important;
+  line-height: 1.5 !important;
+}
+
+html.is-large-type :where(body) span:not([class]) {
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+
+html.is-large-type :where(body) p:not([class]) {
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+}
+
+html.is-large-type :where(body) i {
+  font-size: 11.5px !important;
+  line-height: 1.35 !important;
+}
+
+html.is-large-type :where(body) em {
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+}
+
+html.is-large-type :where(body) h1 em {
+  font-size: 1em !important;
+  line-height: inherit !important;
+}
+
+html.is-large-type :where(body) b {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+html.is-large-type :where(body) label {
+  font-size: 13.5px !important;
+}
+
+html.is-large-type :where(body) button {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+html.is-large-type :where(body) a {
+  font-size: 13.5px !important;
+  line-height: 1.45 !important;
+}
+
+html.is-large-type :where(body) :where(dt, dd) {
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+html.is-large-type :where(body) :where(input, textarea, select) {
+  font-size: 16px !important;
+  line-height: 1.45 !important;
+}
+
+html.is-large-type :where(body) strong:not([class]) {
+  font-size: 13.5px !important;
+  line-height: 1.4 !important;
+}
+
+html.is-large-type :where(body) :where(
+  .hospital-name,
+  .app-select__value,
+  .booking-doctor__availability,
+  .expert-card__avail,
+  .expert-mini__avail,
+  .expert-card__hospital,
+  .expert-mini__hospital,
+  .expert-card__intro,
+  .expert-card__more,
+  .page-header__eyebrow,
+  .status-pill,
+  .record-card__date,
+  .record-card__alert,
+  .record-card__waiting,
+  .record-head__tag,
+  .theme-month-card__month,
+  .theme-topic-card__dept,
+  .theme-topic-card__coverage,
+  .theme-kicker,
+  .theme-sheet__note,
+  .theme-empty,
+  .source-row,
+  .source-note,
+  .doctor-services__note,
+  .booking-doctor__note,
+  .booking-hint,
+  .expert-toolbar__hint,
+  .filter-label,
+  .field-help,
+  .chip__count,
+  .tier-card__tag,
+  .tier-card__count,
+  .service-card__count,
+  .tier-tag,
+  .booking-doctor__tier,
+  .org-picker__hint,
+  .timeline__dot,
+  .is-on,
+  .is-hospital,
+  .is-push,
+  .role-tag,
+  .account-role-badge,
+  .marketing-scope-label,
+  .poster-card__scope,
+  .admin-page-head__date,
+  .admin-hint
+) {
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+}
+
+html.is-large-type :where(body) :where(
+  .tier-dot,
+  .eyebrow,
+  .hero__kicker,
+  .doctor-hero__avail,
+  .doctor-services__label,
+  .season-detail__note,
+  .theme-hero__month,
+  .flow__step,
+  .inline-empty,
+  .record-card__plan,
+  .doctor-admin-card__role,
+  .doctor-admin-card__hospital,
+  .plan-template-card__preview,
+  .marketing-hero__badge
+) {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+html.is-large-type :where(body) :where(
+  .account-card__avatar,
+  .hospital-operator-row__avatar,
+  .platform-admin-row__avatar
+) {
+  font-size: 11.5px !important;
+}
+
+html.is-large-type :where(body) :where(
+  .info-row,
+  .plan-row,
+  .timeline__item,
+  .doctor-intro,
+  .record-card__assignee,
+  .demand-card__target,
+  .poster-card__copy,
+  .theme-topic-card,
+  .theme-expert,
+  .booking-doctor__profile > span,
+  .choice-card,
+  .booking-service-card,
+  .account-card__copy,
+  .hospital-operator-row__body,
+  .account-row__body,
+  .admin-owner-filter__copy,
+  .platform-admin-row__body,
+  .admin-log-item__head
+) {
+  font-size: 13.5px !important;
+  line-height: 1.5 !important;
+}
+
+html.is-large-type :where(body) :where(
+  .info-row > strong,
+  .plan-row > strong,
+  .record-card__assignee > strong,
+  .demand-card__target > strong,
+  .theme-city-check__copy > strong,
+  .theme-topic-card > strong,
+  .theme-expert > strong,
+  .poster-card__copy > strong,
+  .account-card__copy > strong,
+  .hospital-operator-row__body > strong,
+  .account-row__body > strong,
+  .admin-owner-filter__copy > strong,
+  .platform-admin-row__body > strong,
+  .admin-log-item__head > strong
+) {
+  font-size: 13.5px !important;
+  line-height: 1.45 !important;
+}
+
+html.is-large-type :where(body) .me-stats button {
+  font-size: 21px !important;
+}
+
+html.is-large-type :where(body) .hero__metrics strong {
+  font-size: 24px !important;
+}
+
+html.is-large-type :where(body) .tabbar__item {
+  font-size: 14px !important;
+  line-height: 1.35 !important;
+}
+
+html.is-large-type :where(body) .season-banner__head strong,
+html.is-large-type :where(body) .expert-card__head > strong {
+  font-size: 15px !important;
+}
+
+html.is-large-type :where(body) .expert-card__services {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+html.is-large-type :where(body) .expert-card__services span {
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+}
+
+html.is-large-type :where(body) .expert-card__more {
+  flex: 0 0 auto;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+}
+
+html.is-large-type :where(body) .admin-tabs {
+  scroll-padding-inline: 14px 28px;
+}
+
+html.is-large-type :where(body) .admin-tabs button {
+  min-width: 48px;
+  padding-inline: 9px;
+  font-size: 12.5px !important;
+}
+
+html.is-large-type :where(body) .slot-doctor-chip {
+  width: 200px;
+  flex-basis: 200px;
+}
+
+html.is-large-type :where(body) .slot-cell__day {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+}
+
+html.is-large-type :where(body) .slot-cell small {
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+}
+
+html.is-large-type :where(body) .slot-legend {
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+}
+
+html.is-large-type :where(body) .batch-card__hint {
+  font-size: 11.5px !important;
+  line-height: 1.55 !important;
+}
+
+html.is-large-type .marketing-screen .poster-grid {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+html.is-large-type .marketing-screen .poster-card {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: stretch;
+}
+
+html.is-large-type .marketing-screen .poster-card__copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 11px;
+}
+
+html.is-large-type .marketing-screen .poster-card__copy > strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+html.is-large-type .marketing-screen .poster-card__copy > div {
+  gap: 5px;
+  margin-top: 10px;
+}
+
+html.is-large-type .marketing-screen .poster-card__copy button {
+  height: 32px;
+  gap: 3px;
+  font-size: 12.5px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+html.is-large-type :where(body) .font-scale-switch button {
+  min-width: 46px;
+  height: 26px;
+  font-size: 12.5px !important;
+  line-height: 1 !important;
 }
 
 input[type="search"]::-webkit-search-cancel-button,

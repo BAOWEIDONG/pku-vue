@@ -159,6 +159,91 @@ test.describe("Demo mode core journeys", () => {
     await expectCleanRuntime(runtime);
   });
 
+  test("standard and large type modes switch and persist across reloads", async ({
+    page
+  }) => {
+    const fontSize = (selector) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    const isLarge = () =>
+      page
+        .locator("html")
+        .evaluate((element) => element.classList.contains("is-large-type"));
+
+    await loginDemoClient(page);
+    await page.goto("/pku-vue/#/");
+    await expect(page.locator(".hero__content > p")).toBeVisible();
+    const typeSwitch = page.locator(".font-scale-switch");
+    await expect(typeSwitch).toBeVisible();
+    await expect(page.getByRole("button", { name: "标准", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(await isLarge()).toBe(false);
+    expect(await fontSize(".hero__content > p")).toBeLessThan(12);
+    const standardBodySize = await fontSize(".hero__content > p");
+
+    await page.getByRole("button", { name: "大字体", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/is-large-type/);
+    await expect(page.getByRole("button", { name: "大字体", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(await fontSize(".hero__content > p")).toBeGreaterThanOrEqual(14);
+    expect(await fontSize(".hero__metrics small")).toBeGreaterThanOrEqual(12.5);
+    expect(await fontSize(".tabbar__item")).toBeGreaterThanOrEqual(14);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    await page.reload();
+    await expect(page.locator(".font-scale-switch")).toBeVisible();
+    await expect(page.locator("html")).toHaveClass(/is-large-type/);
+    await expect(page.getByRole("button", { name: "大字体", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await page.goto("/pku-vue/#/experts");
+    await expect(page.locator(".expert-card").first()).toBeVisible();
+    expect(await fontSize(".expert-card__intro")).toBeGreaterThanOrEqual(12.5);
+    expect(await fontSize(".expert-card__more")).toBeGreaterThanOrEqual(12);
+    expect(await page.locator(".expert-card__more").first().evaluate((element) =>
+      getComputedStyle(element).whiteSpace
+    )).toBe("nowrap");
+
+    await page.goto("/pku-vue/#/booking");
+    await expect(page.locator(".field > input").first()).toBeVisible();
+    expect(await fontSize(".field > input")).toBeGreaterThanOrEqual(16);
+
+    await page.goto("/pku-vue/#/marketing");
+    await expect(page.locator(".marketing-screen .poster-card").first()).toBeVisible();
+    const posterAction = await page
+      .locator(".marketing-screen .poster-card__copy button")
+      .first()
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          fontSize: Number.parseFloat(style.fontSize),
+          whiteSpace: style.whiteSpace,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth
+        };
+      });
+    expect(posterAction.fontSize).toBeGreaterThanOrEqual(12.5);
+    expect(posterAction.whiteSpace).toBe("nowrap");
+    expect(posterAction.scrollWidth).toBeLessThanOrEqual(posterAction.clientWidth + 1);
+
+    await loginAdmin(page);
+    expect(await fontSize(".admin-tabs button")).toBeGreaterThanOrEqual(12.5);
+    expect(await fontSize(".admin-stat small")).toBeGreaterThanOrEqual(12.5);
+
+    await page.goto("/pku-vue/#/");
+    await page.getByRole("button", { name: "标准", exact: true }).click();
+    await expect(page.locator("html")).not.toHaveClass(/is-large-type/);
+    expect(await fontSize(".hero__content > p")).toBeCloseTo(standardBodySize, 1);
+  });
+
   test("startup entry follows the stored role without breaking the client", async ({
     page
   }) => {

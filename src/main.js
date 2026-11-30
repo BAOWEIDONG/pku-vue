@@ -11,9 +11,12 @@ import { useCatalogStore } from "./stores/catalog";
 import { useBookingStore } from "./stores/booking";
 import { isApiMode } from "./config/runtime";
 import { onUnauthorized } from "./services/http";
+import { initializeFontScale } from "./composables/useFontScale";
 import "./assets/legacy-ui.css";
 import "./assets/app.css";
 import "./assets/components/app-select.css";
+
+initializeFontScale();
 
 if (!isApiMode()) {
   ensureSeedData();

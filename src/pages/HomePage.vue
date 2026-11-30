@@ -61,7 +61,27 @@
           </button>
         </div>
 
-        <span class="hero__kicker"><i></i> 白大褂到企 · 名医入企计划</span>
+        <div class="hero__meta-row">
+          <span class="hero__kicker"><i></i> 白大褂到企 · 名医入企计划</span>
+          <div class="font-scale-switch" role="group" aria-label="字体大小">
+            <button
+              type="button"
+              :class="{ 'is-active': fontMode === 'standard' }"
+              :aria-pressed="fontMode === 'standard'"
+              @click="setFontMode('standard')"
+            >
+              标准
+            </button>
+            <button
+              type="button"
+              :class="{ 'is-active': fontMode === 'large' }"
+              :aria-pressed="fontMode === 'large'"
+              @click="setFontMode('large')"
+            >
+              大字体
+            </button>
+          </div>
+        </div>
         <h1>把医学专家<br /><em>请到企业身边</em></h1>
         <p>
           面向保险公司与企业，提供讲座、健康咨询与 1V1
@@ -228,6 +248,7 @@ import { useUiStore } from "@/stores/ui";
 import { currentMonth as getCurrentMonth } from "@/utils/date";
 import { heroMobileUrl, heroSmallUrl, heroUrl } from "@/utils/assets";
 import { usePageScroll } from "@/composables/usePageScroll";
+import { useFontScale } from "@/composables/useFontScale";
 import AppIcon from "@/components/AppIcon.vue";
 import ExpertMini from "@/components/ExpertMini.vue";
 import SeasonalBanner from "@/components/SeasonalBanner.vue";
@@ -241,6 +262,7 @@ const router = useRouter();
 const catalog = useCatalogStore();
 const session = useSessionStore();
 const ui = useUiStore();
+const { fontMode, setFontMode } = useFontScale();
 const showCity = ref(false);
 const currentMonth = computed(() => getCurrentMonth());
 

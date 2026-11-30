@@ -185,7 +185,7 @@
             <span class="slot-cell__day">{{ cell.day }}</span>
             <strong>{{ cell.value ? cell.value : "—" }}</strong>
             <small>
-              {{ cell.beforeLead ? "未到预约期" : cell.booked ? `已约 ${cell.booked}` : "可约" }}
+              {{ cell.beforeLead ? "未到约期" : cell.booked ? `已约 ${cell.booked}` : "可约" }}
             </small>
           </button>
         </div>

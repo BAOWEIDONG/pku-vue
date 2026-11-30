@@ -24,6 +24,7 @@ export const STORAGE_KEYS = Object.freeze({
   posters: "marketing_posters",
   operationLogs: "operation_logs",
   preferences: "preferences",
+  fontScale: "font_scale",
   notifications: "notifications"
 });
 
