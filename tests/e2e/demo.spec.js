@@ -37,6 +37,51 @@ test.describe("Demo mode core journeys", () => {
     await expectCleanRuntime(runtime);
   });
 
+  test("booking sections share the same width and template picker keeps text clear of its icon", async ({
+    page
+  }) => {
+    await loginDemoClient(page);
+    await page.goto("/pku-vue/#/booking");
+    await expect(page.locator(".booking-steps")).toBeVisible();
+    await expect(page.locator(".flow-section").first()).toBeVisible();
+
+    const widths = await page.evaluate(() => {
+      const steps = document.querySelector(".booking-steps").getBoundingClientRect();
+      const section = document.querySelector(".flow-section").getBoundingClientRect();
+      return {
+        stepsLeft: steps.left,
+        stepsRight: steps.right,
+        sectionLeft: section.left,
+        sectionRight: section.right
+      };
+    });
+    expect(Math.abs(widths.stepsLeft - widths.sectionLeft)).toBeLessThan(1);
+    expect(Math.abs(widths.stepsRight - widths.sectionRight)).toBeLessThan(1);
+    await expect(page.locator('.field input[placeholder*="活动详细地点"]')).toBeVisible();
+
+    await loginAdmin(page);
+    await page.goto("/pku-vue/#/admin/appointments/BD-DEMO-04");
+    const templateLayout = await page.locator(".template-picker").evaluate((picker) => {
+      const value = picker.querySelector(".app-select__value").getBoundingClientRect();
+      const icon = picker.querySelector(".app-select__chevron").getBoundingClientRect();
+      const title = picker
+        .closest(".form-section-title-row")
+        .querySelector("h2")
+        .getBoundingClientRect();
+      const control = picker.querySelector(".app-select__control").getBoundingClientRect();
+      return {
+        valueRight: value.right,
+        iconLeft: icon.left,
+        iconTop: icon.top,
+        titleRight: title.right,
+        pickerLeft: control.left
+      };
+    });
+    expect(templateLayout.valueRight).toBeLessThanOrEqual(templateLayout.iconLeft);
+    expect(templateLayout.pickerLeft).toBeGreaterThan(templateLayout.titleRight);
+    expect(templateLayout.iconTop).toBeGreaterThan(0);
+  });
+
   test("client login persists and expert detail restores previous scroll", async ({
     page
   }) => {

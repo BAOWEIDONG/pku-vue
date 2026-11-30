@@ -76,7 +76,7 @@
             <input
               v-model.trim="form.address"
               type="text"
-              placeholder="请输入企业详细地址，如：XX路XX号XX大厦"
+              placeholder="请输入活动详细地点，如：XX路XX号XX大厦"
             />
           </div>
           <div class="field">

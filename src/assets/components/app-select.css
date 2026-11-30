@@ -244,13 +244,21 @@
 
 .template-picker .app-select__control,
 .plan-template-import__control .app-select__control {
-  height: 30px;
-  padding: 0 8px;
+  height: 32px;
+  gap: 5px;
+  padding: 0 10px;
   border: 1px solid rgba(11, 49, 143, 0.12);
   border-radius: 9px;
   background: #eef4ff;
   color: var(--brand);
-  font-size: 8px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.template-picker .app-select__value,
+.plan-template-import__control .app-select__value {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .demand-target-field .app-select__control,
