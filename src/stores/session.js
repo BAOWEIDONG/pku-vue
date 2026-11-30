@@ -11,6 +11,12 @@ import { remoteAuth } from "@/repositories/remote";
 import { adminApi } from "@/services/api";
 import { camelize, listOf } from "@/services/mappers";
 
+function normalizeAdminRole(value) {
+  return ["superadmin", "viewer", "operator"].includes(value)
+    ? value
+    : "operator";
+}
+
 export const useSessionStore = defineStore("session", () => {
   const users = ref(readStorage(STORAGE_KEYS.users, []));
   const institutionAccounts = ref(
@@ -41,6 +47,15 @@ export const useSessionStore = defineStore("session", () => {
   );
   const isSuperadmin = computed(
     () => currentAdmin.value?.role === "superadmin"
+  );
+  const isAdminViewer = computed(
+    () => currentAdmin.value?.role === "viewer"
+  );
+  const hasGlobalAdminScope = computed(
+    () => isSuperadmin.value || isAdminViewer.value
+  );
+  const canEditAdmin = computed(
+    () => Boolean(currentAdmin.value) && !isAdminViewer.value
   );
   const isOperator = computed(
     () => currentAdmin.value?.role === "operator"
@@ -275,6 +290,12 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function saveAdminAccount(draft) {
+    if (currentAdmin.value && !canEditAdmin.value) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能新增、编辑或停用账号。"
+      };
+    }
     if (isApiMode()) {
       const localCheck = validateDraftBasics(draft, draft.password);
       if (localCheck !== true) {
@@ -293,13 +314,20 @@ export const useSessionStore = defineStore("session", () => {
     const existing = adminAccounts.value.find(
       (account) => account.username === username
     );
+    const role = normalizeAdminRole(draft.role);
+    if (role !== "operator" && !isSuperadmin.value) {
+      return {
+        ok: false,
+        message: "只有超级管理员可以配置平台账号和只读查看员。"
+      };
+    }
     const next = {
       ...existing,
       ...draft,
       username,
-      role: draft.role === "superadmin" ? "superadmin" : "operator",
+      role,
       hospitalId:
-        draft.role === "superadmin" ? "" : String(draft.hospitalId || ""),
+        role === "operator" ? String(draft.hospitalId || "") : "",
       active: draft.active !== false,
       password: draft.password || existing?.password,
       updatedAt: new Date().toISOString(),
@@ -335,6 +363,12 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function saveInstitutionAccount(draft) {
+    if (currentAdmin.value && !canEditAdmin.value) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能维护机构账号。"
+      };
+    }
     if (isApiMode()) {
       const phone = normalizePhone(draft.phone);
       if (!/^1\d{10}$/.test(phone)) {
@@ -395,6 +429,12 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   function toggleInstitutionActive(phone) {
+    if (currentAdmin.value && !canEditAdmin.value) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能启用或停用账号。"
+      };
+    }
     if (isApiMode()) {
       const account = institutionAccounts.value.find(
         (item) => item.phone === phone
@@ -504,9 +544,9 @@ export const useSessionStore = defineStore("session", () => {
     const profile = {
       ...source,
       username,
-      role: source.role === "superadmin" ? "superadmin" : "operator",
+      role: normalizeAdminRole(source.role),
       hospitalId:
-        source.role === "superadmin" ? "" : String(source.hospitalId || ""),
+        source.role === "operator" ? String(source.hospitalId || "") : "",
       active: source.active !== false
     };
     upsertAdminAccount(profile);
@@ -517,7 +557,7 @@ export const useSessionStore = defineStore("session", () => {
       at: new Date().toISOString()
     };
     writeStorage(STORAGE_KEYS.adminSession, adminSession.value);
-    if (profile.role === "superadmin") hydrateAdminData();
+    if (["superadmin", "viewer"].includes(profile.role)) hydrateAdminData();
     return { ok: true, account: profile };
   }
 
@@ -526,7 +566,7 @@ export const useSessionStore = defineStore("session", () => {
     const normalized = {
       ...account,
       username: String(account.username).trim(),
-      role: account.role === "superadmin" ? "superadmin" : "operator",
+      role: normalizeAdminRole(account.role),
       active: account.active !== false
     };
     adminAccounts.value = [
@@ -554,7 +594,7 @@ export const useSessionStore = defineStore("session", () => {
 
   /** 超级管理员账号管理页需要的人员白名单与运营账号数据 */
   async function hydrateAdminData() {
-    if (!isApiMode() || !isSuperadmin.value) return { ok: true };
+    if (!isApiMode() || !hasGlobalAdminScope.value) return { ok: true };
     try {
       const [institutions, operators] = await Promise.all([
         adminApi.institutions(),
@@ -650,6 +690,9 @@ export const useSessionStore = defineStore("session", () => {
     isClientLoggedIn,
     isAdminLoggedIn,
     isSuperadmin,
+    isAdminViewer,
+    hasGlobalAdminScope,
+    canEditAdmin,
     isOperator,
     adminHospitalId,
     normalizePhone,

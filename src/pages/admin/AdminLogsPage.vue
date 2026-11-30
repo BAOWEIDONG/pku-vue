@@ -36,11 +36,14 @@ const booking = useBookingStore();
 const session = useSessionStore();
 const { scopeHospitalId, setScope } = useAdminScope("AdminLogs");
 const logs = computed(() => {
-  const hospitalId = session.isSuperadmin
+  const hospitalIdForScope = session.hasGlobalAdminScope
     ? scopeHospitalId.value
     : session.adminHospitalId;
   return booking.operationLogs
-    .filter((item) => !hospitalId || item.hospitalId === hospitalId)
+    .filter(
+      (item) =>
+        !hospitalIdForScope || item.hospitalId === hospitalIdForScope
+    )
     .slice(0, 120);
 });
 

@@ -53,7 +53,8 @@
         class="account-row"
         :class="{ 'is-disabled': item.active === false }"
         type="button"
-        @click="edit(item)"
+        :disabled="!session.canEditAdmin"
+        @click="session.canEditAdmin && edit(item)"
       >
         <span class="account-row__avatar">{{ initialOf(item.orgName || item.name) }}</span>
         <span class="account-row__body">
@@ -68,7 +69,7 @@
           </span>
           <small>{{ regionText(item) }}{{ item.email ? ` · ${item.email}` : "" }}</small>
         </span>
-        <AppIcon name="chevronRight" :size="14" />
+        <AppIcon :name="session.canEditAdmin ? 'chevronRight' : 'eye'" :size="14" />
       </button>
     </div>
 
@@ -93,7 +94,7 @@
             <AppIcon name="x" :size="11" />
           </button>
         </div>
-        <button class="btn btn--primary btn--sm" type="button" @click="openOrgNew">
+        <button v-if="session.canEditAdmin" class="btn btn--primary btn--sm" type="button" @click="openOrgNew">
           <AppIcon name="plus" :size="13" />
           新增机构
         </button>
@@ -109,7 +110,8 @@
           class="org-dictionary-row"
           :class="{ 'is-off': item.active === false }"
           type="button"
-          @click="openOrgEdit(item)"
+          :disabled="!session.canEditAdmin"
+          @click="session.canEditAdmin && openOrgEdit(item)"
         >
           <span class="org-dictionary-row__mark">{{ (item.name || "机").slice(0, 1) }}</span>
           <span class="org-dictionary-row__body">
@@ -121,7 +123,7 @@
             </strong>
             <small>{{ item.region || "地区待补充" }}{{ item.active === false ? " · 不在下拉中展示" : "" }}</small>
           </span>
-          <AppIcon name="edit" :size="13" />
+          <AppIcon :name="session.canEditAdmin ? 'edit' : 'eye'" :size="13" />
         </button>
         <div v-if="!filteredOrganizations.length" class="empty-state">
           <span class="empty-state__icon"><AppIcon name="search" :size="24" /></span>

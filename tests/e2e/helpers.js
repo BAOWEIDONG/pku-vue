@@ -10,6 +10,11 @@ export const DEMO_ADMIN = Object.freeze({
   password: "pkuih2026"
 });
 
+export const DEMO_VIEWER = Object.freeze({
+  username: "observer",
+  password: "pkuih2026"
+});
+
 export function monitorRuntime(page) {
   const errors = [];
   const badResponses = [];
@@ -58,6 +63,15 @@ export async function loginAdmin(page) {
   await page.locator("#admin-username").fill(DEMO_ADMIN.username);
   await page.locator("#admin-password").fill(DEMO_ADMIN.password);
   await page.locator('button[type="submit"]').click();
+  await expect(page.locator(".admin-page-head h1")).toHaveText("预约管理");
+}
+
+export async function loginViewer(page) {
+  await page.goto("/pku-vue/#/admin/login");
+  await page.locator("#admin-username").fill(DEMO_VIEWER.username);
+  await page.locator("#admin-password").fill(DEMO_VIEWER.password);
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator(".admin-readonly-banner")).toBeVisible();
   await expect(page.locator(".admin-page-head h1")).toHaveText("预约管理");
 }
 

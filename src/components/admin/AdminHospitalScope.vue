@@ -1,5 +1,5 @@
 <template>
-  <div v-if="session.isSuperadmin" class="admin-scope">
+  <div v-if="session.hasGlobalAdminScope" class="admin-scope">
     <label>
       <AppIcon name="building" :size="13" />
       {{ label }}

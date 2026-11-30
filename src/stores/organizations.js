@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { DEFAULT_ORGANIZATIONS, STORAGE_KEYS } from "@/constants";
 import { readStorage, writeStorage } from "@/repositories/storage";
 import { uid } from "@/utils/date";
+import { useSessionStore } from "./session";
 
 export const useOrganizationStore = defineStore("organizations", () => {
   const seeded = readStorage(STORAGE_KEYS.organizations, null);
@@ -51,6 +52,13 @@ export const useOrganizationStore = defineStore("organizations", () => {
   }
 
   function save(draft) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能维护机构字典。"
+      };
+    }
     const name = String(draft.name || "").trim();
     if (!name) return { ok: false, message: "请填写机构名称。" };
     const duplicate = organizations.value.find(
@@ -87,8 +95,11 @@ export const useOrganizationStore = defineStore("organizations", () => {
   }
 
   function remove(id) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) return false;
     organizations.value = organizations.value.filter((item) => item.id !== id);
     persist();
+    return true;
   }
 
   return {

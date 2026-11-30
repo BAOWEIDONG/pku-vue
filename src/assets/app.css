@@ -8552,3 +8552,57 @@ input[type="search"]::-webkit-search-decoration {
 .admin-screen {
   animation-fill-mode: none;
 }
+
+/* Read-only administrator role */
+.account-role-note > div:nth-child(3) {
+  min-height: 82px;
+  grid-column: 1 / -1;
+}
+
+.account-card__avatar.is-viewer,
+.platform-admin-row__avatar.is-viewer {
+  background: linear-gradient(145deg, #e8f4f0, #d9ebe5);
+  color: #246b58;
+}
+
+.account-role-badge.is-viewer {
+  background: #e7f4ef;
+  color: #1f6855;
+}
+
+.role-tag--viewer {
+  background: #e7f4ef;
+  color: #1f6855;
+}
+
+.hospital-phone-chip.is-static {
+  cursor: default;
+  pointer-events: none;
+}
+
+.readonly-note,
+.slot-readonly-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(44, 95, 160, 0.16);
+  border-radius: 12px;
+  color: #325173;
+  background: #f1f6fd;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.readonly-note svg,
+.slot-readonly-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: #2c5f9f;
+}
+
+.slot-readonly-note {
+  margin: 10px 16px;
+}
+

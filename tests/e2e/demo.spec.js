@@ -4,6 +4,7 @@ import {
   expectCleanRuntime,
   loginAdmin,
   loginDemoClient,
+  loginViewer,
   monitorRuntime,
   openAdminTab
 } from "./helpers";
@@ -308,6 +309,74 @@ test.describe("Demo mode core journeys", () => {
     await expertSheet.locator('input[type="search"]').fill("梁");
     await expect(expertSheet.locator('[role="option"]')).toHaveCount(1);
     await expect(expertSheet.locator('[role="option"]')).toContainText("梁军");
+
+    await expectCleanRuntime(runtime);
+  });
+
+  test("readonly group viewer can inspect every admin area but cannot write", async ({
+    page
+  }) => {
+    const runtime = monitorRuntime(page);
+    await loginViewer(page);
+
+    await expect(page.locator(".admin-readonly-banner")).toContainText(
+      "不能新增、编辑、保存或停用"
+    );
+    await expect(page.getByRole("tab", { name: "医院账号" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "机构账号" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "操作日志" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /新增专家/ })).toHaveCount(0);
+
+    await openAdminTab(page, "专家");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await page.locator(".doctor-admin-card").first().click();
+    await expect(page.locator(".doctor-editor-sheet .readonly-note")).toContainText(
+      "只读查看"
+    );
+    await expect(page.getByRole("button", { name: "保存专家" })).toHaveCount(0);
+    await page.locator(".doctor-editor-sheet button[aria-label='关闭']").click();
+
+    await openAdminTab(page, "号源");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await expect(page.locator(".slot-calendar")).toBeVisible();
+    await expect(page.locator(".slot-batch-card")).toHaveCount(0);
+    await expect(page.locator(".slot-savebar")).toHaveCount(0);
+    await expect(page.locator(".slot-cell:not(.is-blank)").first()).toBeDisabled();
+
+    await openAdminTab(page, "医院账号");
+    await expect(page.getByRole("button", { name: /新增超管/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /新增查看员/ })).toHaveCount(0);
+
+    await openAdminTab(page, "机构账号");
+    await expect(page.getByRole("button", { name: /开通机构/ })).toHaveCount(0);
+
+    await expectCleanRuntime(runtime);
+  });
+
+  test("expert coverage keeps nationwide exclusive from province selection", async ({
+    page
+  }) => {
+    const runtime = monitorRuntime(page);
+    await loginAdmin(page);
+    await openAdminTab(page, "专家");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await page.locator(".doctor-admin-card").first().click();
+
+    const sheet = page.locator(".doctor-editor-sheet");
+    const national = sheet.locator(".coverage-national").first();
+    const province = sheet.locator(".doctor-coverage-picker .app-select__control").first();
+    await expect(sheet).toBeVisible();
+    await expect(national).toHaveClass(/is-active/);
+    await expect(province).toBeDisabled();
+
+    await national.click();
+    await expect(national).not.toHaveClass(/is-active/);
+    await expect(province).toBeEnabled();
+
+    await national.click();
+    await expect(national).toHaveClass(/is-active/);
+    await expect(province).toBeDisabled();
+    await sheet.locator("button[aria-label='关闭']").click();
 
     await expectCleanRuntime(runtime);
   });

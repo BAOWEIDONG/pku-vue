@@ -2,24 +2,25 @@
   <div class="screen admin-accounts-page">
     <PageHeader
       title="账号管理"
-      eyebrow="超级管理员 / 医院运营"
-      subtitle="角色只有两种；医院运营只能在已分配医院内处理项目"
+      eyebrow="超级管理员 / 集团数据查看员 / 医院运营"
+      subtitle="超级管理员拥有全部权限；集团数据查看员只读全部数据；医院运营仅处理本院项目"
       :back="false"
     >
       <template #actions>
-        <button v-if="session.isSuperadmin" type="button" class="icon-button" @click="openNewSuper">
+        <button v-if="session.canEditAdmin && session.isSuperadmin" type="button" class="icon-button" @click="openNewSuper">
           <AppIcon name="plus" :size="20" />
         </button>
       </template>
     </PageHeader>
     <section class="account-role-note section-gutter">
       <div><span><AppIcon name="shield" :size="20" /></span><strong>超级管理员</strong><small>全部医院、专家、号源、需求池与管理权限</small></div>
+      <div><span><AppIcon name="search" :size="20" /></span><strong>集团数据查看员</strong><small>查看全部医院与项目数据，不可新增、编辑、保存或停用</small></div>
       <div><span><AppIcon name="briefcase" :size="20" /></span><strong>项目负责人</strong><small>本院接单、方案制作、号源与专家维护</small></div>
     </section>
-    <section v-if="session.isSuperadmin" class="account-section section-gutter">
+    <section v-if="session.hasGlobalAdminScope" class="account-section section-gutter">
       <div class="section-head">
         <div><h2>超级管理员</h2><p>系统必须至少保留 1 个启用账号</p></div>
-        <button type="button" class="text-link" @click="openNewSuper">新增超管</button>
+        <button v-if="session.isSuperadmin" type="button" class="text-link" @click="openNewSuper">新增超管</button>
       </div>
       <div class="account-list">
         <article v-for="item in superAccounts" :key="item.username" class="account-card">
@@ -30,8 +31,12 @@
             <span class="account-role-badge is-super">超级管理员</span>
           </div>
           <div class="account-card__actions">
-            <button type="button" @click="edit(item)"><AppIcon name="edit" :size="15" /></button>
+            <span v-if="!session.canEditAdmin" class="account-state" :class="{ 'is-off': item.active === false }">
+              {{ item.active === false ? "已停用" : "使用中" }}
+            </span>
+            <button v-if="session.canEditAdmin" type="button" @click="edit(item)"><AppIcon name="edit" :size="15" /></button>
             <button
+              v-if="session.canEditAdmin"
               type="button"
               :class="{ 'is-off': item.active === false }"
               @click="toggle(item)"
@@ -41,6 +46,41 @@
           </div>
         </article>
       </div>
+    </section>
+    <section v-if="session.hasGlobalAdminScope" class="account-section section-gutter">
+      <div class="section-head">
+        <div><h2>集团数据查看员</h2><p>拥有与超级管理员相同的查看范围，仅可查看数据</p></div>
+        <button v-if="session.isSuperadmin" type="button" class="text-link" @click="openNewViewer">
+          新增查看员
+        </button>
+      </div>
+      <div v-if="viewerAccounts.length" class="account-list">
+        <article v-for="item in viewerAccounts" :key="item.username" class="account-card">
+          <span class="account-card__avatar is-viewer">{{ item.name.slice(-2) }}</span>
+          <div class="account-card__copy">
+            <strong>{{ item.name }}</strong>
+            <p>{{ item.username }} · {{ item.phone }}</p>
+            <span class="account-role-badge is-viewer">集团数据查看员 · 只读</span>
+          </div>
+          <div class="account-card__actions">
+            <span v-if="!session.canEditAdmin" class="account-state" :class="{ 'is-off': item.active === false }">
+              {{ item.active === false ? "已停用" : "使用中" }}
+            </span>
+            <button v-if="session.canEditAdmin" type="button" @click="edit(item)"><AppIcon name="edit" :size="15" /></button>
+            <button
+              v-if="session.canEditAdmin"
+              type="button"
+              :class="{ 'is-off': item.active === false }"
+              @click="toggle(item)"
+            >
+              {{ item.active === false ? "启用" : "停用" }}
+            </button>
+          </div>
+        </article>
+      </div>
+      <p v-else class="inline-empty small">
+        暂无只读账号。超级管理员可配置供集团企康办查看数据的账号。
+      </p>
     </section>
     <section class="account-section section-gutter">
       <div class="section-head">
@@ -54,7 +94,7 @@
               <small>{{ accountsFor(hospital.id).length }} 个运营账号</small>
             </div>
             <button
-              v-if="session.isSuperadmin"
+              v-if="session.canEditAdmin && session.isSuperadmin"
               type="button"
               class="text-link"
               @click="openNewOperator(hospital.id)"
@@ -70,9 +110,9 @@
                 <p>{{ item.username }} · {{ item.phone }}</p>
               </div>
               <div class="account-card__actions">
-                <button v-if="session.isSuperadmin" type="button" @click="edit(item)"><AppIcon name="edit" :size="15" /></button>
+                <button v-if="session.canEditAdmin && session.isSuperadmin" type="button" @click="edit(item)"><AppIcon name="edit" :size="15" /></button>
                 <button
-                  v-if="session.isSuperadmin"
+                  v-if="session.canEditAdmin && session.isSuperadmin"
                   type="button"
                   :class="{ 'is-off': item.active === false }"
                   @click="toggle(item)"
@@ -165,7 +205,10 @@ const ui = useUiStore();
 const roleOptions = computed(() => [
   { value: "operator", label: "医院运营 / 项目负责人" },
   ...(session.isSuperadmin
-    ? [{ value: "superadmin", label: "超级管理员" }]
+    ? [
+        { value: "viewer", label: "集团数据查看员（只读）" },
+        { value: "superadmin", label: "超级管理员" }
+      ]
     : [])
 ]);
 const hospitalOptions = computed(() =>
@@ -188,8 +231,11 @@ const draft = reactive({
 const superAccounts = computed(() =>
   session.adminAccounts.filter((item) => item.role === "superadmin")
 );
+const viewerAccounts = computed(() =>
+  session.adminAccounts.filter((item) => item.role === "viewer")
+);
 const visibleHospitals = computed(() => {
-  if (session.isSuperadmin) return catalog.activeHospitals;
+  if (session.hasGlobalAdminScope) return catalog.activeHospitals;
   return catalog.activeHospitals.filter(
     (item) => item.id === session.adminHospitalId
   );
@@ -220,6 +266,12 @@ function openNewSuper() {
   editorOpen.value = true;
 }
 
+function openNewViewer() {
+  resetDraft();
+  draft.role = "viewer";
+  editorOpen.value = true;
+}
+
 function openNewOperator(hospitalId) {
   resetDraft();
   draft.hospitalId = hospitalId;
@@ -236,7 +288,7 @@ function edit(item) {
 }
 
 function onRoleChange() {
-  if (draft.role === "superadmin") draft.hospitalId = "";
+  if (draft.role !== "operator") draft.hospitalId = "";
 }
 
 async function save() {
@@ -251,7 +303,8 @@ async function save() {
   booking.logOperation(
     draft.originalUsername ? "编辑院方账号" : "新增院方账号",
     `${result.account.name} · ${result.account.role} · ${
-      catalog.hospitalById(result.account.hospitalId)?.name || "全量权限"
+      catalog.hospitalById(result.account.hospitalId)?.name ||
+      (result.account.role === "viewer" ? "集团全量只读" : "全量权限")
     }`,
     { entityType: "admin_account", entityId: result.account.username }
   );

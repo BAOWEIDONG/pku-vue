@@ -226,7 +226,7 @@ const routes = [
         path: "hospitals",
         name: "AdminHospitals",
         component: AdminHospitalsPage,
-        meta: { superadmin: true }
+        meta: { globalAdmin: true }
       },
       {
         path: "accounts",
@@ -237,13 +237,13 @@ const routes = [
         path: "institutions",
         name: "AdminInstitutions",
         component: AdminInstitutionsPage,
-        meta: { superadmin: true }
+        meta: { globalAdmin: true }
       },
       {
         path: "logs",
         name: "AdminLogs",
         component: AdminLogsPage,
-        meta: { superadmin: true }
+        meta: { globalAdmin: true }
       },
       {
         path: "manage",
@@ -329,7 +329,7 @@ router.beforeEach((to) => {
     if (!session.isAdminLoggedIn) {
       return { path: "/admin/login", query: { redirect: to.fullPath } };
     }
-    if (to.meta.superadmin && !session.isSuperadmin) {
+    if (to.meta.globalAdmin && !session.hasGlobalAdminScope) {
       return { path: "/admin" };
     }
   }

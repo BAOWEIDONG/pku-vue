@@ -78,7 +78,12 @@
         </span>
       </div>
 
-      <section class="batch-card slot-batch-card">
+      <div v-if="isReadonly" class="slot-readonly-note">
+        <AppIcon name="shield" :size="14" />
+        只读查看：可浏览各专家的可预约号源，不能批量配置或保存。
+      </div>
+
+      <section v-if="!isReadonly" class="batch-card slot-batch-card">
         <div class="batch-card__head">
           <h3><AppIcon name="sparkles" :size="15" /> 批量设置可约日</h3>
           <span>先加入草稿，最后在页面底部统一保存</span>
@@ -179,7 +184,7 @@
               'is-manual': cell.booked > 0
             }"
             type="button"
-            :disabled="cell.past || cell.beforeLead"
+            :disabled="isReadonly || cell.past || cell.beforeLead"
             @click="cycle(cell)"
           >
             <span class="slot-cell__day">{{ cell.day }}</span>
@@ -200,7 +205,7 @@
     </template>
     </template>
 
-    <div v-if="hospitalId && experts.length" class="slot-savebar">
+    <div v-if="!isReadonly && hospitalId && experts.length" class="slot-savebar">
       <span>{{ pendingCount ? `${pendingCount} 处修改未保存` : "暂无修改" }}</span>
       <div>
         <button class="btn btn--ghost btn--sm" type="button" :disabled="!pendingCount" @click="resetDraft">
@@ -237,6 +242,7 @@ const booking = useBookingStore();
 const session = useSessionStore();
 const ui = useUiStore();
 const { scopeHospitalId: hospitalId } = useAdminScope("AdminSlots");
+const isReadonly = computed(() => !session.canEditAdmin);
 const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
 const today = isoDate(new Date());
 const expertId = ref("");
@@ -416,7 +422,7 @@ function shiftMonth(delta) {
 }
 
 function cycle(cell) {
-  if (!cell.date || cell.past || cell.beforeLead) return;
+  if (isReadonly.value || !cell.date || cell.past || cell.beforeLead) return;
   const next = cell.value >= 3 ? 0 : cell.value + 1;
   if (next < cell.booked) {
     ui.toast(`该日已有 ${cell.booked} 个预约，数量不能低于已预约数`);
@@ -439,6 +445,7 @@ function quickRange(days) {
 }
 
 function applyBatch() {
+  if (isReadonly.value) return;
   const minimumStart = leadDateFor(selectedExpert.value);
   if (batchFrom.value && batchFrom.value < minimumStart) {
     batchFrom.value = minimumStart;
@@ -491,6 +498,7 @@ function resetDraft() {
 }
 
 async function saveAll() {
+  if (isReadonly.value) return;
   if (!pendingCount.value) return;
   for (const [id, map] of Object.entries(drafts)) {
     for (const [date, capacity] of Object.entries(map)) {

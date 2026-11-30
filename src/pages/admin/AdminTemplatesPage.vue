@@ -34,7 +34,7 @@
         <div class="plan-template-card__meta">
           <span><AppIcon name="users" :size="11" /> {{ item.fields.team || "未设置项目组" }}</span>
         </div>
-        <div class="plan-template-card__actions">
+        <div v-if="session.canEditAdmin" class="plan-template-card__actions">
           <button class="btn btn--ghost btn--sm" type="button" @click="edit(item)">
             <AppIcon name="edit" :size="12" />
             编辑

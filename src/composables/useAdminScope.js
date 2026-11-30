@@ -12,12 +12,12 @@ export function useAdminScope(routeName = "") {
   const session = useSessionStore();
   const scopeKey = String(routeName || route.name || route.path || "");
   const scopeHospitalId = computed(() => {
-    if (!session.isSuperadmin) return session.adminHospitalId || "";
+    if (!session.hasGlobalAdminScope) return session.adminHospitalId || "";
     return catalog.adminScopeFor(scopeKey);
   });
 
   function setScope(id) {
-    if (session.isSuperadmin) {
+    if (session.hasGlobalAdminScope) {
       catalog.setAdminHospitalScope(scopeKey, id || "");
     }
   }

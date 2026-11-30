@@ -29,6 +29,10 @@
         <span>{{ demand.estimatedPeople }} 人</span>
       </div>
     </section>
+    <div v-if="isReadonly" class="readonly-note section-gutter">
+      <AppIcon name="shield" :size="14" />
+      只读查看：可浏览需求与协调结果，请联系记录、资源匹配及关闭操作均不可修改。
+    </div>
     <section class="detail-card section-gutter">
       <div class="detail-card__title"><span><AppIcon name="briefcase" :size="18" /> 需求内容</span></div>
       <dl class="summary-list">
@@ -44,7 +48,7 @@
     <section class="detail-card section-gutter contact-note-card">
       <div class="detail-card__title is-row">
         <span><AppIcon name="phone" :size="18" /> 联系记录</span>
-        <button v-if="demand.status === 'pending'" type="button" class="text-link" @click="contactOpen = true">
+        <button v-if="demand.status === 'pending' && !isReadonly" type="button" class="text-link" @click="contactOpen = true">
           标记已联系
         </button>
       </div>
@@ -67,7 +71,7 @@
           已发送机构查看，机构需基于该结果确认生成正式预约；不会自动下单。
         </div>
       </div>
-      <form v-else class="match-form" @submit.prevent="matchDemand">
+      <form v-else-if="!isReadonly" class="match-form" @submit.prevent="matchDemand">
         <label v-if="demand.targetType === 'group'" class="form-field">
           <span>匹配履约医院 <em>*</em></span>
           <AppSelect
@@ -98,13 +102,16 @@
           保存匹配结果并通知机构
         </button>
       </form>
+      <div v-else class="inline-empty small">
+        当前为只读账号，院方尚未填写资源匹配结果。
+      </div>
     </section>
     <section v-if="demand.convertedAppointmentId" class="matched-done-card section-gutter">
       <AppIcon name="checkCircle" :size="23" />
       <div><strong>机构已生成正式预约</strong><p>项目已进入预约工作台，可继续接单并完善方案。</p></div>
       <RouterLink :to="`/admin/appointments/${demand.convertedAppointmentId}`" class="text-link">查看预约</RouterLink>
     </section>
-    <div v-if="!['converted', 'closed'].includes(demand.status)" class="detail-actions section-gutter">
+    <div v-if="!isReadonly && !['converted', 'closed'].includes(demand.status)" class="detail-actions section-gutter">
       <button type="button" class="btn btn--ghost btn--block" @click="closeDemand">
         关闭该需求
       </button>
@@ -129,6 +136,7 @@ import { useRoute, useRouter } from "vue-router";
 import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
+import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { formatDateZh, isoDate } from "@/utils/date";
 import { supportsService } from "@/utils/coverage";
@@ -142,7 +150,9 @@ const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
 const catalog = useCatalogStore();
+const session = useSessionStore();
 const ui = useUiStore();
+const isReadonly = computed(() => !session.canEditAdmin);
 const hospitalOptions = computed(() =>
   catalog.activeHospitals.map((hospital) => ({
     value: hospital.id,

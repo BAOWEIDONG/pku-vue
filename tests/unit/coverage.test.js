@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  addExclusiveCoverage,
   cityName,
   coverageMatches,
   expertCoversCity,
+  isNationwideCoverage,
+  normalizeExclusiveCoverage,
   normalizeCoverageCities,
   provinceName,
   supportsService
@@ -47,6 +50,22 @@ describe("coverage matching", () => {
       "天津市",
       "全国"
     ]);
+  });
+
+  it("keeps nationwide exclusive from province and city selections", () => {
+    expect(normalizeExclusiveCoverage(["全国", "北京市", "天津市"])).toEqual([
+      "全国"
+    ]);
+    expect(addExclusiveCoverage(["全国"], "北京市")).toEqual(["北京市"]);
+    expect(addExclusiveCoverage(["北京市", "天津市"], "全国")).toEqual([
+      "全国"
+    ]);
+    expect(addExclusiveCoverage(["山东省"], "青岛市")).toEqual([
+      "山东省",
+      "青岛市"
+    ]);
+    expect(isNationwideCoverage(["全国"])).toBe(true);
+    expect(isNationwideCoverage(["北京市"])).toBe(false);
   });
 
   it("validates service capability without changing display names", () => {

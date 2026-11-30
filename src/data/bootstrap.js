@@ -1,9 +1,14 @@
-import { LEGACY_POSTER_TITLES, STORAGE_KEYS } from "@/constants";
+import {
+  DEFAULT_ADMIN_ACCOUNTS,
+  LEGACY_POSTER_TITLES,
+  STORAGE_KEYS
+} from "@/constants";
 import { readStorage, writeStorage } from "@/repositories/storage";
 import { buildSeedState } from "./seed";
 
 let cachedSeed = null;
 const DEMO_DEFAULTS_VERSION = "2026.11.28-v2";
+const ROLE_DEFAULTS_VERSION = "2026.11.30-v1";
 
 function seedState() {
   if (!cachedSeed) cachedSeed = buildSeedState();
@@ -127,6 +132,7 @@ function restoreDemoDemands(seedDemands) {
  * 业务数据。版本号保证用户主动删除的模版不会在每次打开时被重新加回。
  */
 export function ensureDemoRecords() {
+  ensureDefaultRoleAccounts();
   const applied = readStorage(STORAGE_KEYS.demoDefaultsVersion, "");
   if (applied === DEMO_DEFAULTS_VERSION) return;
   const seed = seedState();
@@ -161,6 +167,21 @@ export function ensureDemoRecords() {
   restoreOfficialPosters(seed.posters);
   writeStorage(STORAGE_KEYS.demoDefaultsVersion, DEMO_DEFAULTS_VERSION);
   writeStorage(STORAGE_KEYS.demoRecords, true);
+}
+
+function ensureDefaultRoleAccounts() {
+  const applied = readStorage(STORAGE_KEYS.roleDefaultsVersion, "");
+  if (applied === ROLE_DEFAULTS_VERSION) return;
+  const accounts = readStorage(STORAGE_KEYS.adminAccounts, []);
+  const list = Array.isArray(accounts) ? [...accounts] : [];
+  if (!list.some((item) => item?.role === "viewer")) {
+    const viewer = DEFAULT_ADMIN_ACCOUNTS.find(
+      (item) => item.role === "viewer"
+    );
+    if (viewer) list.push({ ...viewer });
+  }
+  writeStorage(STORAGE_KEYS.adminAccounts, list);
+  writeStorage(STORAGE_KEYS.roleDefaultsVersion, ROLE_DEFAULTS_VERSION);
 }
 
 export function getChinaCities() {

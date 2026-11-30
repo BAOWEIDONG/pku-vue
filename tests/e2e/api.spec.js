@@ -5,6 +5,7 @@ import {
   expectCleanRuntime,
   loginAdmin,
   loginClient,
+  loginViewer,
   monitorRuntime,
   openAdminTab
 } from "./helpers";
@@ -67,5 +68,29 @@ test.describe("API mode with contract-compatible Mock server", () => {
     );
 
     await expectCleanRuntime(runtime);
+  });
+
+  test("server rejects writes from the readonly group viewer", async ({ page }) => {
+    await loginViewer(page);
+    const response = await page.evaluate(async () => {
+      const result = await fetch("http://127.0.0.1:4188/api/v1/admin/experts", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "只读越权测试" })
+      });
+      return { status: result.status, body: await result.json() };
+    });
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("READONLY_ACCOUNT");
+
+    const session = await page.evaluate(async () => {
+      const result = await fetch(
+        "http://127.0.0.1:4188/api/v1/auth/session",
+        { credentials: "include" }
+      );
+      return result.json();
+    });
+    expect(session.data.admin.role).toBe("viewer");
   });
 });

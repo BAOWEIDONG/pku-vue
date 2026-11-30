@@ -131,6 +131,37 @@ export function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+/**
+ * 全国与省市范围互斥：全国代表不限城市，不能同时保留具体省市。
+ * 历史数据可能存在混合值，进入配置和保存时统一收敛。
+ */
+export function normalizeExclusiveCoverage(value) {
+  const labels = unique(
+    (Array.isArray(value) ? value : normalizeCoverageCities(value))
+      .map((item) => String(item || "").trim())
+      .filter(Boolean)
+  );
+  return labels.includes("全国") ? ["全国"] : labels;
+}
+
+export function addExclusiveCoverage(value, label) {
+  const nextLabel = String(label || "").trim();
+  if (!nextLabel) return normalizeExclusiveCoverage(value);
+  if (nextLabel === "全国") return ["全国"];
+  return unique([
+    ...(Array.isArray(value) ? value : normalizeCoverageCities(value)).filter(
+      (item) => item !== "全国"
+    ),
+    nextLabel
+  ]);
+}
+
+export function isNationwideCoverage(value) {
+  return (Array.isArray(value) ? value : normalizeCoverageCities(value)).includes(
+    "全国"
+  );
+}
+
 export function normalizeCoverageCities(value) {
   if (Array.isArray(value)) return unique(value.filter(Boolean));
   if (!value) return [];

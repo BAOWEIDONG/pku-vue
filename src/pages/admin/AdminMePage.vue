@@ -29,7 +29,7 @@
     </section>
     <section class="admin-me-links section-gutter">
       <RouterLink to="/admin/manage"><AppIcon name="settings" :size="18" /><span>运营配置</span><AppIcon name="chevronRight" :size="16" /></RouterLink>
-      <RouterLink v-if="session.isSuperadmin" to="/admin/logs"><AppIcon name="history" :size="18" /><span>操作日志</span><AppIcon name="chevronRight" :size="16" /></RouterLink>
+      <RouterLink v-if="session.hasGlobalAdminScope" to="/admin/logs"><AppIcon name="history" :size="18" /><span>操作日志</span><AppIcon name="chevronRight" :size="16" /></RouterLink>
       <button type="button" @click="logout"><AppIcon name="logout" :size="18" /><span>退出院方账号</span></button>
     </section>
   </div>
@@ -59,7 +59,11 @@ const roleLabel = computed(
 const hospitalLabel = computed(
   () =>
     catalog.hospitalById(session.adminHospitalId)?.name ||
-    (session.isSuperadmin ? "集团企康办 · 全量权限" : "未绑定医院")
+    (session.isAdminViewer
+      ? "集团企康办 · 全量只读"
+      : session.isSuperadmin
+        ? "集团企康办 · 全量权限"
+        : "未绑定医院")
 );
 const currentHospital = computed(() =>
   catalog.hospitalById(session.adminHospitalId)

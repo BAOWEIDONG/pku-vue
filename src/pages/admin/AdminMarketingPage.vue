@@ -13,7 +13,7 @@
         </button>
       </div>
       <span v-else class="marketing-scope-label">官方海报</span>
-      <button class="btn btn--primary btn--sm" type="button" @click="openNew">
+      <button v-if="session.canEditAdmin" class="btn btn--primary btn--sm" type="button" @click="openNew">
         <AppIcon name="plus" :size="13" />
         {{ session.isSuperadmin ? "上传官方海报" : "上传本院海报" }}
       </button>
@@ -26,7 +26,9 @@
       </span>
       <h2>把专业服务，变成可分享的邀请</h2>
       <p>
-        {{ session.isSuperadmin
+        {{ session.isAdminViewer
+          ? "可查看平台官方海报与各医院物料，选择高清图下载或分享；只读账号不能上传、编辑或删除。"
+          : session.isSuperadmin
           ? "平台官方海报由超级管理员维护；医院运营可保存、下载并分享，也可自行上传本院物料。"
           : "官方海报可直接保存分享；本院自有海报由你上传维护，保存后即可分享或下载。" }}
         海报仅保留预约二维码，不展示项目人员姓名与电话。
@@ -66,8 +68,8 @@
     <div v-else class="empty-state marketing-empty">
       <span class="empty-state__icon"><AppIcon name="send" :size="26" /></span>
       <h3>{{ filter === "hospital" ? "暂无本院海报" : "暂无海报" }}</h3>
-      <p>{{ session.isSuperadmin ? "上传官方海报后，各医院运营即可下载分享。" : "可上传本院自有海报，保存后直接分享给客户。" }}</p>
-      <button class="btn btn--primary btn--sm" type="button" @click="openNew">
+      <p>{{ session.isAdminViewer ? "当前筛选下没有可查看的海报。" : session.isSuperadmin ? "上传官方海报后，各医院运营即可下载分享。" : "可上传本院自有海报，保存后直接分享给客户。" }}</p>
+      <button v-if="session.canEditAdmin" class="btn btn--primary btn--sm" type="button" @click="openNew">
         <AppIcon name="plus" :size="13" />
         {{ session.isSuperadmin ? "上传官方海报" : "上传本院海报" }}
       </button>
@@ -156,7 +158,9 @@ const hospitalName = computed(
 );
 const allPosters = computed(() =>
   booking.posters.filter((item) =>
-    session.isSuperadmin
+    session.isAdminViewer
+      ? true
+      : session.isSuperadmin
       ? item.ownerType === "system"
       : item.ownerType === "system" ||
         (item.ownerType !== "system" &&
@@ -219,12 +223,14 @@ function posterEyebrow(item) {
 }
 
 function manageable(item) {
+  if (!session.canEditAdmin) return false;
   return session.isSuperadmin
     ? item.ownerType === "system"
     : item.ownerType !== "system" && item.hospitalId === session.adminHospitalId;
 }
 
 function openNew() {
+  if (!session.canEditAdmin) return;
   Object.assign(draft, {
     id: "",
     title: "",

@@ -7,6 +7,7 @@
     >
       <section
         class="sheet doctor-editor-sheet"
+        :class="{ 'is-readonly': isReadonly }"
         role="dialog"
         aria-modal="true"
         aria-label="专家资料"
@@ -25,7 +26,12 @@
           </button>
         </div>
         <div class="sheet__body">
+          <fieldset class="sheet-readonly-fieldset" :disabled="isReadonly">
           <div class="sheet-pad">
+            <div v-if="isReadonly" class="readonly-note">
+              <AppIcon name="shield" :size="14" />
+              只读查看：可浏览专家资料，不能修改、上传或保存。
+            </div>
             <div class="doctor-photo-editor">
               <img :src="avatarPreview" alt="专家头像预览" decoding="async" />
               <div>
@@ -169,6 +175,7 @@
                         v-model="coverageProvince"
                         :options="coverageProvinces"
                         title="选择省份"
+                        :disabled="isNationwide"
                         @change="onCoverageProvinceChange"
                       />
                     </div>
@@ -179,11 +186,15 @@
                         :options="coverageCityOptions"
                         placeholder="选择城市"
                         title="选择履约城市"
+                        :disabled="isNationwide"
                         @change="addCoverageCity"
                       />
                     </div>
                   </div>
-                  <span class="field-help">
+                  <span v-if="isNationwide" class="field-help">
+                    已选择全国，省市选择已锁定；取消全国后可改为指定省市。
+                  </span>
+                  <span v-else class="field-help">
                     先选省份再选城市，选中城市后自动加入。支持选择整省，选择后该省所有城市都会匹配。
                   </span>
                 </div>
@@ -227,12 +238,16 @@
               <input v-model="form.published" type="checkbox" />
             </label>
           </div>
+          </fieldset>
         </div>
         <div class="sheet__footer">
-          <button class="btn btn--ghost" type="button" @click="close">取消</button>
-          <button class="btn btn--primary" type="button" :disabled="saving" @click="save">
-            {{ saving ? "保存中…" : "保存专家" }}
-          </button>
+          <template v-if="!isReadonly">
+            <button class="btn btn--ghost" type="button" @click="close">取消</button>
+            <button class="btn btn--primary" type="button" :disabled="saving" @click="save">
+              {{ saving ? "保存中…" : "保存专家" }}
+            </button>
+          </template>
+          <button v-else class="btn btn--primary" type="button" @click="close">关闭</button>
         </div>
       </section>
     </div>
@@ -247,7 +262,12 @@ import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
-import { tierMeta } from "@/utils/coverage";
+import {
+  addExclusiveCoverage,
+  isNationwideCoverage,
+  normalizeExclusiveCoverage,
+  tierMeta
+} from "@/utils/coverage";
 import { compressImage } from "@/utils/image";
 import { useSheetDrag } from "@/composables/useSheetDrag";
 import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
@@ -319,10 +339,14 @@ const hospitalOptions = computed(() =>
   }))
 );
 const isNew = computed(() => !form.id);
+const isReadonly = computed(() => !session.canEditAdmin);
 const existing = computed(() =>
   props.expertId ? catalog.expertById(String(props.expertId)) : null
 );
 const coverageCities = computed(() => cityData[coverageProvince.value] || []);
+const isNationwide = computed(() =>
+  isNationwideCoverage(form.coverageCities)
+);
 const coverageCityOptions = computed(() => [
   {
     value: "__province__",
@@ -408,12 +432,14 @@ function createBlank(expert = null) {
     dept: expert?.dept || "内科",
     deptTitle: expert?.deptTitle || "",
     services: [...(expert?.services || ["讲座"])],
-    coverageCities: expert
-      ? [
+    coverageCities: normalizeExclusiveCoverage(
+      expert
+        ? [
           ...(expert.coverageCities ||
             (expert.coverage ? [expert.coverage] : []))
         ]
-      : ["全国"],
+        : ["全国"]
+    ),
     specialty: expert?.specialty || "",
     intro: expert?.intro || "",
     leadDays: Number(expert?.leadDays) || tierMeta(expert?.tier || "specialist").leadDays,
@@ -519,14 +545,12 @@ function onCoverageProvinceChange() {
 }
 
 function addCoverageCity() {
-  if (!coverageCity.value) return;
+  if (isNationwide.value || !coverageCity.value) return;
   const value =
     coverageCity.value === "__province__"
       ? coverageProvince.value
       : coverageCity.value;
-  if (!form.coverageCities.includes(value)) {
-    form.coverageCities = [...form.coverageCities, value];
-  }
+  form.coverageCities = addExclusiveCoverage(form.coverageCities, value);
   coverageCity.value = "";
 }
 
@@ -559,6 +583,7 @@ async function save() {
     ui.error(message);
     return;
   }
+  form.coverageCities = normalizeExclusiveCoverage(form.coverageCities);
   saving.value = true;
   const hospital = catalog.hospitalById(form.hospitalId);
   const fallback = defaultAvatarPath(form.gender, form.senior);
@@ -586,3 +611,26 @@ async function save() {
   close();
 }
 </script>
+
+<style scoped>
+.sheet-readonly-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.readonly-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(44, 95, 160, 0.16);
+  border-radius: 12px;
+  color: #325173;
+  background: #f1f6fd;
+  font-size: 12px;
+  line-height: 1.5;
+}
+</style>

@@ -4,6 +4,7 @@ export const STORAGE_PREFIX = "pku_vue_h6_";
 
 export const STORAGE_KEYS = Object.freeze({
   seedVersion: "seed_version",
+  roleDefaultsVersion: "role_defaults_version",
   demoRecords: "demo_records",
   demoDefaultsVersion: "demo_defaults_version",
   experts: "experts",
@@ -182,6 +183,12 @@ export const ADMIN_ROLES = Object.freeze({
     short: "超管",
     desc: "管理全部医院、专家、号源、账号与需求池"
   },
+  viewer: {
+    id: "viewer",
+    label: "集团数据查看员",
+    short: "只读",
+    desc: "可查看全部医院、项目与配置数据，不能新增、编辑、保存或停用"
+  },
   operator: {
     id: "operator",
     label: "医院运营 / 项目负责人",
@@ -268,6 +275,15 @@ export const DEFAULT_ADMIN_ACCOUNTS = Object.freeze([
     phone: "13800002222",
     role: "operator",
     hospitalId: "shenzhen",
+    active: true
+  },
+  {
+    username: "observer",
+    password: "pkuih2026",
+    name: "集团数据查看员",
+    phone: "13800001000",
+    role: "viewer",
+    hospitalId: "",
     active: true
   },
   {

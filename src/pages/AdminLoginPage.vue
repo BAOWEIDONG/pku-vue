@@ -15,7 +15,7 @@
     <div class="admin-login__hero">
       <span><AppIcon name="shield" :size="14" /> 院方工作台</span>
       <h1>医院运营与<br />项目管理登录</h1>
-      <p>超级管理员可分配医院运营人员；医院运营仅能维护本院专家、号源与预约。</p>
+      <p>超级管理员可分配医院运营与只读查看账号；医院运营维护本院数据，集团数据查看员仅查看全部数据。</p>
     </div>
     <form class="admin-login__card" @submit.prevent="submit">
       <div class="field">
@@ -52,6 +52,9 @@
         </span>
         <span role="button" tabindex="0" @click="fill('pkuih', 'pkuih2026')">
           医院运营 pkuih / pkuih2026
+        </span>
+        <span role="button" tabindex="0" @click="fill('observer', 'pkuih2026')">
+          集团数据查看员 observer / pkuih2026
         </span>
         <span role="button" tabindex="0" @click="fill('shenzhen', 'pkuih2026')">
           其他医院：医院 ID / pkuih2026（如 shenzhen、zibo、luan、kaide）

@@ -314,12 +314,18 @@ export const useBookingStore = defineStore("booking", () => {
   function canOperatorAccess(appointment) {
     const session = useSessionStore();
     if (!session.currentAdmin) return false;
-    if (session.isSuperadmin) return true;
+    if (session.hasGlobalAdminScope) return true;
     return session.adminHospitalId === appointment.hospitalId;
   }
 
   function acceptAppointment(id) {
     const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能接单。"
+      };
+    }
     const appointment = appointmentById(id);
     if (!appointment) return { ok: false, message: "预约不存在。" };
     if (!canOperatorAccess(appointment)) {
@@ -370,6 +376,12 @@ export const useBookingStore = defineStore("booking", () => {
 
   function savePlan(id, plan, options = {}) {
     const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能编辑活动方案。"
+      };
+    }
     const appointment = appointmentById(id);
     if (!appointment) return { ok: false, message: "预约不存在。" };
     if (!canOperatorAccess(appointment)) {
@@ -616,6 +628,12 @@ export const useBookingStore = defineStore("booking", () => {
 
   function completeAppointment(id) {
     const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能修改项目状态。"
+      };
+    }
     const appointment = appointmentById(id);
     if (!appointment || !canOperatorAccess(appointment)) {
       return { ok: false, message: "无权操作该预约。" };
@@ -654,6 +672,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function saveInternalNote(id, note) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能编辑内部备注。"
+      };
+    }
     const appointment = appointmentById(id);
     if (!appointment || !canOperatorAccess(appointment)) {
       return { ok: false, message: "无权操作该预约。" };
@@ -754,13 +779,19 @@ export const useBookingStore = defineStore("booking", () => {
   function canAdminAccessDemand(demand) {
     const session = useSessionStore();
     if (!session.currentAdmin) return false;
-    if (session.isSuperadmin) return true;
+    if (session.hasGlobalAdminScope) return true;
     if (demand.targetType === "group") return false;
     return demand.targetHospitalId === session.adminHospitalId;
   }
 
   function contactDemand(id, note) {
     const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能更新需求状态。"
+      };
+    }
     const demand = demandById(id);
     if (!demand || !canAdminAccessDemand(demand)) {
       return { ok: false, message: "无权处理该需求。" };
@@ -799,6 +830,12 @@ export const useBookingStore = defineStore("booking", () => {
 
   function matchDemand(id, match) {
     const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能匹配资源。"
+      };
+    }
     const demand = demandById(id);
     if (!demand || !canAdminAccessDemand(demand)) {
       return { ok: false, message: "无权处理该需求。" };
@@ -956,6 +993,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function closeDemand(id, note) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能关闭需求。"
+      };
+    }
     const demand = demandById(id);
     if (!demand || !canAdminAccessDemand(demand)) {
       return { ok: false, message: "无权处理该需求。" };
@@ -1025,6 +1069,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function markPushCopied(appointmentId, channel = "sms") {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能记录推送。"
+      };
+    }
     const appointment = appointmentById(appointmentId);
     if (!appointment) return { ok: false, message: "预约不存在。" };
     const message = buildPushMessage(appointment, channel);
@@ -1093,6 +1144,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function savePlanTemplate(draft) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能维护方案模版。"
+      };
+    }
     const existing = planTemplates.value.find((item) => item.id === draft.id);
     const next = {
       ...existing,
@@ -1131,6 +1189,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function removePlanTemplate(id) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能删除方案模版。"
+      };
+    }
     const target = planTemplates.value.find((item) => item.id === id);
     planTemplates.value = planTemplates.value.filter((item) => item.id !== id);
     if (isApiMode()) {
@@ -1147,6 +1212,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function savePoster(draft) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能维护海报。"
+      };
+    }
     const existing = posters.value.find((item) => item.id === draft.id);
     const next = {
       ...existing,
@@ -1185,6 +1257,13 @@ export const useBookingStore = defineStore("booking", () => {
   }
 
   function removePoster(id) {
+    const session = useSessionStore();
+    if (session.currentAdmin && !session.canEditAdmin) {
+      return {
+        ok: false,
+        message: "当前为只读账号，仅可查看，不能删除海报。"
+      };
+    }
     const target = posters.value.find((item) => item.id === id);
     posters.value = posters.value.filter((item) => item.id !== id);
     if (isApiMode()) {

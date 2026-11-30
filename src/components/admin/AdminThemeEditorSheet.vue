@@ -7,6 +7,7 @@
     >
       <section
         class="sheet theme-editor-sheet"
+        :class="{ 'is-readonly': isReadonly }"
         role="dialog"
         aria-modal="true"
         aria-label="时令主题配置"
@@ -25,7 +26,12 @@
           </button>
         </div>
         <div class="sheet__body">
+          <fieldset class="sheet-readonly-fieldset" :disabled="isReadonly">
           <div class="sheet-pad">
+            <div v-if="isReadonly" class="readonly-note">
+              <AppIcon name="shield" :size="14" />
+              只读查看：可浏览时令主题与课题配置，不能修改或保存。
+            </div>
             <div class="theme-editor-cover">
               <img :src="assetUrl(theme.image)" :alt="`${theme.month}月主题封面`" decoding="async" />
               <div>
@@ -138,6 +144,7 @@
                             v-model="coverageState[topic.id].province"
                             :options="coverageProvinces"
                             title="选择省份"
+                            :disabled="isTopicNationwide(topic)"
                             @change="onCoverageProvinceChange(topic)"
                           />
                         </div>
@@ -147,10 +154,14 @@
                             v-model="coverageState[topic.id].city"
                             :options="topicCityOptions(topic)"
                             title="选择课题履约城市"
+                            :disabled="isTopicNationwide(topic)"
                             @change="addTopicCoverage(topic)"
                           />
                         </div>
                       </div>
+                      <p v-if="isTopicNationwide(topic)" class="field-help">
+                        已选择全国，省市选择已锁定；取消全国后可改为指定省市。
+                      </p>
                       <div class="theme-topic-city-actions">
                         <button
                           class="coverage-national"
@@ -189,12 +200,16 @@
               每个课题独立配置主讲专家与履约城市；切换专家后可一键套用该专家的履约范围。机构端只展示当前城市在课题履约地内的主题，不在范围内的城市不展示、也不能预约。
             </p>
           </div>
+          </fieldset>
         </div>
         <div class="sheet__footer">
-          <button class="btn btn--ghost" type="button" @click="restore">恢复默认</button>
-          <button class="btn btn--primary" type="button" :disabled="saving" @click="save">
-            {{ saving ? "保存中…" : "保存主题" }}
-          </button>
+          <template v-if="!isReadonly">
+            <button class="btn btn--ghost" type="button" @click="restore">恢复默认</button>
+            <button class="btn btn--primary" type="button" :disabled="saving" @click="save">
+              {{ saving ? "保存中…" : "保存主题" }}
+            </button>
+          </template>
+          <button v-else class="btn btn--primary" type="button" @click="close">关闭</button>
         </div>
       </section>
     </div>
@@ -206,8 +221,14 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { getChinaCities } from "@/data/bootstrap";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
+import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
+import {
+  addExclusiveCoverage,
+  isNationwideCoverage,
+  normalizeExclusiveCoverage
+} from "@/utils/coverage";
 import { useSheetDrag } from "@/composables/useSheetDrag";
 import { lockBodyScroll, unlockBodyScroll } from "@/utils/bodyLock";
 import AppIcon from "@/components/AppIcon.vue";
@@ -222,6 +243,7 @@ const emit = defineEmits(["update:modelValue", "saved"]);
 
 const catalog = useCatalogStore();
 const booking = useBookingStore();
+const session = useSessionStore();
 const ui = useUiStore();
 const cityData = getChinaCities();
 const coverageProvinces = Object.keys(cityData);
@@ -251,6 +273,7 @@ const departmentOptions = [
   "其他"
 ];
 const saving = ref(false);
+const isReadonly = computed(() => !session.canEditAdmin);
 const draft = reactive({
   season: "",
   focus: "",
@@ -313,10 +336,9 @@ function restore() {
   draft.topics = (source.topics || []).map((topic, index) => ({
     ...topic,
     id: topic.id || `topic-${Date.now()}-${index}`,
-    coverageLabels: [
-      ...(topic.coverageLabels ||
-        (topic.coverage ? [topic.coverage] : []))
-    ]
+    coverageLabels: normalizeExclusiveCoverage(
+      topic.coverageLabels || (topic.coverage ? [topic.coverage] : [])
+    )
   }));
   if (!draft.topics.length) addTopic();
   draft.topics.forEach((topic) => ensureCoverageState(topic));
@@ -388,10 +410,8 @@ function onCoverageProvinceChange(topic) {
 function addTopicCoverage(topic) {
   const state = coverageState[topic.id];
   const value = state.city === "__province__" ? state.province : state.city;
-  if (!value) return;
-  if (!topic.coverageLabels.includes(value)) {
-    topic.coverageLabels = [...topic.coverageLabels, value];
-  }
+  if (isTopicNationwide(topic) || !value) return;
+  topic.coverageLabels = addExclusiveCoverage(topic.coverageLabels, value);
   state.city = "";
 }
 
@@ -405,13 +425,17 @@ function toggleTopicNationwide(topic) {
     : ["全国"];
 }
 
+function isTopicNationwide(topic) {
+  return isNationwideCoverage(topic.coverageLabels);
+}
+
 function useExpertCoverage(topic) {
   const expert = expertOf(topic);
   if (!expert) return;
   const coverage = expert.coverageCities?.length
     ? expert.coverageCities
     : [expert.coverage || "全国"];
-  topic.coverageLabels = [...new Set(coverage.filter(Boolean))];
+  topic.coverageLabels = normalizeExclusiveCoverage(coverage);
 }
 
 function coverageLabel(value) {
@@ -433,6 +457,7 @@ async function save() {
     if (!topic.coverageLabels?.length) {
       return ui.error(`课题 ${index + 1} 请至少配置一个履约城市。`);
     }
+    topic.coverageLabels = normalizeExclusiveCoverage(topic.coverageLabels);
     topic.coverage = topic.coverageLabels.join(" / ");
     topic.professionalTitle = expert?.deptTitle || "";
   }
@@ -465,6 +490,27 @@ async function save() {
 </script>
 
 <style scoped>
+.sheet-readonly-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.readonly-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(44, 95, 160, 0.16);
+  border-radius: 12px;
+  color: #325173;
+  background: #f1f6fd;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .theme-topic-edit .theme-topic-expert-row {
   align-items: end;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);

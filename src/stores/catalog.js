@@ -10,10 +10,12 @@ import {
   supportsService,
   tierMeta,
   unique,
-  distanceKm
+  distanceKm,
+  normalizeExclusiveCoverage
 } from "@/utils/coverage";
 import { addDays, isoDate, startOfDay } from "@/utils/date";
 import { useBookingStore } from "./booking";
+import { useSessionStore } from "./session";
 import { isApiMode } from "@/config/runtime";
 import { remoteCatalog } from "@/repositories/remote";
 import { cityCenterCoordinates } from "@/services/geocode";
@@ -44,6 +46,15 @@ function normalizePreferenceRegion(preference) {
     (next.province && next.province !== "北京市") ||
     (next.city && next.city !== "北京市");
   return next;
+}
+
+function readonlyWriteResult() {
+  const session = useSessionStore();
+  if (!session.currentAdmin || session.canEditAdmin) return null;
+  return {
+    ok: false,
+    message: "当前为只读账号，仅可查看，不能新增、编辑或保存。"
+  };
 }
 
 export const useCatalogStore = defineStore("catalog", () => {
@@ -417,6 +428,8 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function saveSlotsForExpert(expertId, nextMap) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return readonly;
     slots.value = {
       ...slots.value,
       [expertId]: { ...nextMap }
@@ -436,6 +449,8 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function batchSlots(expertIds, dates, capacity) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return readonly;
     const next = { ...slots.value };
     expertIds.forEach((expertId) => {
       const map = { ...(next[expertId] || {}) };
@@ -467,6 +482,8 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function saveSlotDrafts(drafts) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return readonly;
     const next = { ...slots.value };
     Object.entries(drafts || {}).forEach(([expertId, dateMap]) => {
       const map = { ...(next[expertId] || {}) };
@@ -497,24 +514,25 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function saveExpert(draft) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return null;
     const now = new Date().toISOString();
     const existing = draft.id ? expertById(draft.id) : null;
+    const coverageCities = normalizeExclusiveCoverage(
+      draft.coverageCities || []
+    );
     const normalized = {
       ...existing,
       ...draft,
       id: existing?.id || `doctor-${Date.now()}`,
       no: existing?.no || String(experts.value.length + 1),
       services: Array.isArray(draft.services) ? [...draft.services] : [],
-      coverageCities: Array.isArray(draft.coverageCities)
-        ? [...draft.coverageCities]
-        : [],
-      coverageRegions: Array.isArray(draft.coverageCities)
-        ? [...draft.coverageCities]
-        : [],
+      coverageCities,
+      coverageRegions: [...coverageCities],
       coverage:
-        draft.coverageCities?.length === 1
-          ? draft.coverageCities[0]
-          : `${draft.coverageCities?.length || 0} 个属地`,
+        coverageCities.length === 1
+          ? coverageCities[0]
+          : `${coverageCities.length} 个属地`,
       published: draft.published !== false,
       active: draft.published !== false,
       leadDays:
@@ -557,24 +575,26 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function saveTheme(themeDraft) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return null;
     const now = new Date().toISOString();
     const existing = themes.value.find((theme) => theme.id === themeDraft.id);
+    const normalizedTopics = (themeDraft.topics || []).map((topic, index) => ({
+      ...topic,
+      id: topic.id || `topic-${Date.now()}-${index}`,
+      coverageLabels: normalizeExclusiveCoverage(
+        topic.coverageLabels || (topic.coverage ? [topic.coverage] : [])
+      )
+    }));
     const normalized = {
       ...existing,
       ...themeDraft,
       id: existing?.id || `theme-${themeDraft.hospitalId}-${themeDraft.month}`,
-      topics: (themeDraft.topics || []).map((topic, index) => ({
-        ...topic,
-        id: topic.id || `topic-${Date.now()}-${index}`,
-        coverageLabels: Array.isArray(topic.coverageLabels)
-          ? topic.coverageLabels
-          : topic.coverage
-            ? [topic.coverage]
-            : themeDraft.coverageLabels || []
-      })),
-      coverageLabels: Array.isArray(themeDraft.coverageLabels)
-        ? themeDraft.coverageLabels
-        : [],
+      topics: normalizedTopics,
+      coverageLabels: normalizeExclusiveCoverage(
+        themeDraft.coverageLabels ||
+          normalizedTopics.flatMap((topic) => topic.coverageLabels || [])
+      ),
       expertIds: unique(
         (themeDraft.topics || []).map((topic) => topic.expertId)
       ),
@@ -605,6 +625,8 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function updateHospital(id, patch) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return null;
     hospitals.value = hospitals.value.map((hospital) =>
       hospital.id === id
         ? { ...hospital, ...patch, updatedAt: new Date().toISOString() }
@@ -621,6 +643,8 @@ export const useCatalogStore = defineStore("catalog", () => {
   }
 
   function saveHospital(draft) {
+    const readonly = readonlyWriteResult();
+    if (readonly) return null;
     const existing = draft.id
       ? hospitals.value.find((item) => item.id === draft.id)
       : null;

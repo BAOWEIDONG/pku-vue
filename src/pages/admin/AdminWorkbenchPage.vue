@@ -57,11 +57,11 @@
         </RouterLink>
       </div>
     </section>
-    <section v-if="session.isSuperadmin" class="section">
+    <section v-if="session.hasGlobalAdminScope" class="section">
       <div class="section-head">
         <div>
           <span class="eyebrow"><i></i> 平台权限</span>
-          <h2>超级管理员专属</h2>
+          <h2>集团查看范围</h2>
         </div>
       </div>
       <div class="admin-super-list section-gutter">
@@ -102,7 +102,11 @@ const catalog = useCatalogStore();
 const hospitalLabel = computed(
   () =>
     catalog.hospitalById(session.adminHospitalId)?.name ||
-    (session.isSuperadmin ? "集团企康办 · 全量权限" : "未绑定医院")
+    (session.isAdminViewer
+      ? "集团企康办 · 全量只读"
+      : session.isSuperadmin
+        ? "集团企康办 · 全量权限"
+        : "未绑定医院")
 );
 const roleLabel = computed(
   () => ADMIN_ROLES[session.currentAdmin?.role]?.label || "院方账号"
@@ -150,11 +154,11 @@ const tools = computed(() => {
     { label: "方案模版", desc: "一键导入标准内容", icon: "file", tone: "purple", to: "/admin/templates" },
     { label: "提需池", desc: pendingDemands.value ? `${pendingDemands.value} 条待联系` : "暂无待联系", icon: "briefcase", tone: "orange", to: "/admin/demands" },
     {
-      label: session.isSuperadmin ? "医院与账号" : "本院团队",
-      desc: session.isSuperadmin ? "维护医院资料并分配运营账号" : "查看本院运营账号",
-      icon: session.isSuperadmin ? "hospital" : "user",
+      label: session.hasGlobalAdminScope ? "医院与账号" : "本院团队",
+      desc: session.hasGlobalAdminScope ? "维护医院资料并分配运营账号" : "查看本院运营账号",
+      icon: session.hasGlobalAdminScope ? "hospital" : "user",
       tone: "blue",
-      to: session.isSuperadmin ? "/admin/hospitals" : "/admin/accounts"
+      to: session.hasGlobalAdminScope ? "/admin/hospitals" : "/admin/accounts"
     }
   ];
   return items;

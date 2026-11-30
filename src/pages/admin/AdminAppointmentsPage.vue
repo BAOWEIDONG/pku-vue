@@ -34,7 +34,7 @@
       />
     </div>
 
-    <div class="admin-owner-filter">
+    <div v-if="!isReadonly" class="admin-owner-filter">
       <span class="admin-owner-filter__copy">
         <strong><AppIcon name="users" :size="13" /> 项目范围</strong>
         <small>
@@ -108,6 +108,7 @@ const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
 const session = useSessionStore();
+const isReadonly = computed(() => !session.canEditAdmin);
 const { scopeHospitalId, setScope } = useAdminScope("AdminAppointments");
 
 const onlyMine = useSessionState(

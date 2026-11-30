@@ -7,7 +7,12 @@
           <h2>超级管理员</h2>
           <p>至少保留 1 个启用账号；当前 {{ activeSuperadmins }}/{{ superadmins.length }} 个可用</p>
         </div>
-        <button class="btn btn--ghost btn--sm" type="button" @click="openAccountNew('superadmin')">
+        <button
+          v-if="session.isSuperadmin"
+          class="btn btn--ghost btn--sm"
+          type="button"
+          @click="openAccountNew('superadmin')"
+        >
           <AppIcon name="plus" :size="12" />
           新增超管
         </button>
@@ -19,7 +24,8 @@
           class="platform-admin-row"
           :class="{ 'is-disabled': account.active === false }"
           type="button"
-          @click="openAccount(account)"
+          :disabled="!session.canEditAdmin"
+          @click="session.canEditAdmin && openAccount(account)"
         >
           <span class="platform-admin-row__avatar">{{ initialOf(account.name) }}</span>
           <span class="platform-admin-row__body">
@@ -40,6 +46,52 @@
       </div>
     </section>
 
+    <section class="platform-admin-panel">
+      <div class="platform-admin-panel__head">
+        <div>
+          <span><AppIcon name="search" :size="12" /> 只读权限</span>
+          <h2>集团数据查看员</h2>
+          <p>可查看全部医院、项目与配置数据，不能新增、编辑、保存或停用</p>
+        </div>
+        <button
+          v-if="session.isSuperadmin"
+          class="btn btn--ghost btn--sm"
+          type="button"
+          @click="openAccountNew('viewer')"
+        >
+          <AppIcon name="plus" :size="12" />
+          新增查看员
+        </button>
+      </div>
+      <div v-if="viewerAccounts.length" class="platform-admin-list">
+        <button
+          v-for="account in viewerAccounts"
+          :key="account.username"
+          class="platform-admin-row"
+          :class="{ 'is-disabled': account.active === false }"
+          type="button"
+          :disabled="!session.canEditAdmin"
+          @click="session.canEditAdmin && openAccount(account)"
+        >
+          <span class="platform-admin-row__avatar is-viewer">{{ initialOf(account.name) }}</span>
+          <span class="platform-admin-row__body">
+            <strong>
+              {{ account.name }}
+              <i class="role-tag" :class="account.active === false ? 'is-off' : 'role-tag--viewer'">
+                {{ account.active === false ? "已停用" : "只读" }}
+              </i>
+            </strong>
+            <small>{{ account.username }} · {{ account.phone }}</small>
+          </span>
+          <AppIcon :name="session.canEditAdmin ? 'chevronRight' : 'eye'" :size="13" />
+        </button>
+      </div>
+      <div v-else class="platform-admin-empty">
+        <AppIcon name="search" :size="14" />
+        暂未配置集团数据查看员。
+      </div>
+    </section>
+
     <div class="section-head section-head--admin hospital-account-section-head">
       <div>
         <h2>医院与运营账号</h2>
@@ -54,11 +106,15 @@
           <div>
             <div class="hospital-admin-card__titleline">
               <strong>{{ item.name }}</strong>
-              <button class="hospital-phone-chip" type="button" @click="edit(item)">
+              <button v-if="session.canEditAdmin" class="hospital-phone-chip" type="button" @click="edit(item)">
                 <AppIcon name="phone" :size="9" />
                 <span>{{ item.contactPhone || item.phone || "电话待配置" }}</span>
                 <AppIcon name="edit" :size="9" />
               </button>
+              <span v-else class="hospital-phone-chip is-static">
+                <AppIcon name="phone" :size="9" />
+                <span>{{ item.contactPhone || item.phone || "电话待配置" }}</span>
+              </span>
             </div>
             <span>{{ regionText(item) }}</span>
           </div>
@@ -77,7 +133,8 @@
             class="hospital-operator-row"
             :class="{ 'is-disabled': account.active === false }"
             type="button"
-            @click="openAccount(account)"
+            :disabled="!session.canEditAdmin"
+            @click="session.canEditAdmin && openAccount(account)"
           >
             <span class="hospital-operator-row__avatar">{{ initialOf(account.name) }}</span>
             <span class="hospital-operator-row__body">
@@ -89,14 +146,14 @@
               </strong>
               <small>{{ account.username }} · {{ account.phone }}</small>
             </span>
-            <AppIcon name="edit" :size="12" />
+            <AppIcon :name="session.canEditAdmin ? 'edit' : 'eye'" :size="12" />
           </button>
           <div v-if="!operatorsOf(item.id).length" class="hospital-operator-empty">
             <AppIcon name="users" :size="14" />
             <span>尚未分配运营人员，机构预约将无人接单</span>
           </div>
         </div>
-        <div class="hospital-admin-card__actions">
+        <div v-if="session.canEditAdmin" class="hospital-admin-card__actions">
           <button class="btn btn--ghost btn--sm" type="button" @click="edit(item)">
             <AppIcon name="edit" :size="12" />
             编辑医院资料
@@ -290,6 +347,7 @@ const accountDraft = reactive({
 });
 const accountRoles = [
   { id: "operator", label: "项目负责人", desc: "确认与跟进项目，维护本院号源、专家与方案。" },
+  { id: "viewer", label: "集团数据查看员", desc: "查看全部医院与项目数据，不能新增、编辑、保存或停用。" },
   { id: "superadmin", label: "超级管理员", desc: "拥有全局权限，可配置医院、账号与全部号源。" }
 ];
 const cities = computed(() => data[hospitalDraft.province] || []);
@@ -316,6 +374,11 @@ const superadmins = computed(() =>
 );
 const activeSuperadmins = computed(
   () => superadmins.value.filter((item) => item.active !== false).length
+);
+const viewerAccounts = computed(() =>
+  session.adminAccounts
+    .filter((item) => item.role === "viewer")
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
 );
 const currentRoleDesc = computed(
   () =>
@@ -461,7 +524,7 @@ async function saveAccount() {
   const result = await session.saveAdminAccount({
     ...accountDraft,
     hospitalId:
-      accountDraft.role === "superadmin" ? "" : accountDraft.hospitalId
+      accountDraft.role === "operator" ? accountDraft.hospitalId : ""
   });
   if (!result.ok) {
     ui.error(result.message);

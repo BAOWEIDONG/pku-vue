@@ -33,6 +33,11 @@
             <span class="status-pill" :class="status.cls">{{ status.label }}</span>
           </div>
 
+          <div v-if="isReadonly" class="readonly-note">
+            <AppIcon name="shield" :size="14" />
+            只读查看：可浏览预约与方案，不能接单、编辑方案、上传附件或记录推送。
+          </div>
+
           <section class="info-card">
             <div class="info-row">
               <span>机构</span>
@@ -82,7 +87,7 @@
             </div>
           </section>
 
-          <section v-if="appointment.status === 'pending'" class="accept-order-card">
+          <section v-if="appointment.status === 'pending' && !isReadonly" class="accept-order-card">
             <div>
               <span><AppIcon name="clock" :size="20" /></span>
               <div>
@@ -91,7 +96,7 @@
               </div>
             </div>
           </section>
-          <section v-else class="owner-card owner-card--wide">
+          <section v-else-if="appointment.status !== 'pending'" class="owner-card owner-card--wide">
             <span>{{ appointment.projectOwner?.name?.slice(-2) }}</span>
             <div>
               <small>项目对接人</small>
@@ -106,7 +111,7 @@
     <section v-if="appointment.status !== 'pending'" class="form-section-card plan-editor-card">
       <div class="form-section-title-row">
         <h2>活动方案</h2>
-        <label v-if="templates.length" class="template-picker">
+        <label v-if="templates.length && !isReadonly" class="template-picker">
           <AppSelect
             :model-value="''"
             :options="templateOptions"
@@ -120,7 +125,7 @@
       <div class="admin-plan-form">
         <label class="form-field">
           <span>活动主题 <em>*</em></span>
-          <input v-model.trim="planDraft.activityTheme" placeholder="院方可结合机构需求完善" />
+          <input v-model.trim="planDraft.activityTheme" :disabled="isReadonly" placeholder="院方可结合机构需求完善" />
         </label>
         <label class="form-field">
           <span>活动时间</span>
@@ -129,19 +134,19 @@
         </label>
         <label class="form-field">
           <span>课题大纲 <em>*</em></span>
-          <textarea v-model.trim="planDraft.outline" rows="5" placeholder="课程要点、适宜人群与互动安排"></textarea>
+          <textarea v-model.trim="planDraft.outline" :disabled="isReadonly" rows="5" placeholder="课程要点、适宜人群与互动安排"></textarea>
         </label>
         <label class="form-field">
           <span>活动流程 <em>*</em></span>
-          <textarea v-model.trim="planDraft.agenda" rows="6" placeholder="签到、开场、讲座、问答、咨询等时间安排"></textarea>
+          <textarea v-model.trim="planDraft.agenda" :disabled="isReadonly" rows="6" placeholder="签到、开场、讲座、问答、咨询等时间安排"></textarea>
         </label>
         <label class="form-field">
           <span>项目组成员 <em>*</em></span>
-          <textarea v-model.trim="planDraft.team" rows="3" placeholder="项目负责人、专家助理、现场支持人员"></textarea>
+          <textarea v-model.trim="planDraft.team" :disabled="isReadonly" rows="3" placeholder="项目负责人、专家助理、现场支持人员"></textarea>
         </label>
         <label class="form-field">
           <span>院方说明</span>
-          <textarea v-model.trim="planDraft.notes" rows="3" placeholder="需机构配合的准备事项"></textarea>
+          <textarea v-model.trim="planDraft.notes" :disabled="isReadonly" rows="3" placeholder="需机构配合的准备事项"></textarea>
         </label>
         <div class="attachment-uploader">
           <div class="attachment-uploader__head">
@@ -156,10 +161,10 @@
                 <small>{{ formatFileSize(file.size) }}</small>
               </div>
               <button type="button" @click="previewFile(file)"><AppIcon name="search" :size="16" /></button>
-              <button type="button" @click="removeFile(file)"><AppIcon name="trash" :size="16" /></button>
+              <button v-if="!isReadonly" type="button" @click="removeFile(file)"><AppIcon name="trash" :size="16" /></button>
             </div>
           </div>
-          <label class="upload-button">
+          <label v-if="!isReadonly" class="upload-button">
             <input
               type="file"
               accept=".pdf,.ppt,.pptx,application/pdf"
@@ -176,11 +181,11 @@
     <section v-if="appointment.status !== 'pending'" class="form-section-card internal-note-card">
       <div class="form-section-title-row">
         <h2>内部备注</h2>
-        <button type="button" class="text-link" @click="startNoteEdit">
+        <button v-if="!isReadonly" type="button" class="text-link" @click="startNoteEdit">
           {{ noteEditing ? "取消" : internalNote ? "编辑" : "添加" }}
         </button>
       </div>
-      <template v-if="noteEditing">
+      <template v-if="noteEditing && !isReadonly">
         <textarea
           v-model.trim="internalDraft"
           rows="4"
@@ -217,7 +222,7 @@
           <a :href="`tel:${appointment.contactPhone}`">{{ appointment.contactPhone }}</a>
         </div>
         <p class="push-content">{{ smsMessage }}</p>
-        <button type="button" class="btn btn--primary btn--block" @click="copySms">
+        <button v-if="!isReadonly" type="button" class="btn btn--primary btn--block" @click="copySms">
           <AppIcon name="copy" :size="16" />
           {{ hasCopied("sms") ? "再次复制手机号与短信" : "复制手机号与短信" }}
         </button>
@@ -229,7 +234,7 @@
         </div>
         <div class="email-subject">{{ emailMessage.subject }}</div>
         <p class="push-content">{{ emailMessage.body }}</p>
-        <button type="button" class="btn btn--primary btn--block" @click="copyEmail">
+        <button v-if="!isReadonly" type="button" class="btn btn--primary btn--block" @click="copyEmail">
           <AppIcon name="mail" :size="16" />
           {{ hasCopied("email") ? "再次复制邮件内容" : "复制邮件内容" }}
         </button>
@@ -261,7 +266,7 @@
     </section>
 
     <button
-      v-if="appointment.status === 'confirmed'"
+      v-if="appointment.status === 'confirmed' && !isReadonly"
       type="button"
       class="btn btn--ghost btn--block section-gutter"
       @click="complete"
@@ -272,6 +277,7 @@
       </div>
       <div class="sheet__footer">
         <button type="button" class="btn btn--ghost" @click="closeDetail">关闭</button>
+        <template v-if="!isReadonly">
         <button
           v-if="appointment.status === 'pending'"
           type="button"
@@ -303,6 +309,7 @@
             <AppIcon name="send" :size="15" />
           </button>
         </template>
+        </template>
       </div>
     </section>
   </div>
@@ -332,6 +339,7 @@ const route = useRoute();
 const router = useRouter();
 const booking = useBookingStore();
 const session = useSessionStore();
+const isReadonly = computed(() => !session.canEditAdmin);
 const ui = useUiStore();
 const noteEditing = ref(false);
 const internalDraft = ref("");

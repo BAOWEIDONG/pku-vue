@@ -11,7 +11,13 @@
       <div>
         <small>当前管理范围</small>
         <strong>{{ hospitalLabel }}</strong>
-        <p>{{ session.isSuperadmin ? "超级管理员可维护全部医院" : "仅可维护本院专家、号源与预约" }}</p>
+        <p>
+          {{ session.isAdminViewer
+            ? "集团数据查看员可查看全部配置，不能新增、编辑或保存"
+            : session.isSuperadmin
+              ? "超级管理员可维护全部医院"
+              : "仅可维护本院专家、号源与预约" }}
+        </p>
       </div>
     </section>
     <section class="manage-grid section-gutter">
@@ -41,7 +47,7 @@ const catalog = useCatalogStore();
 const hospitalLabel = computed(
   () =>
     catalog.hospitalById(session.adminHospitalId)?.name ||
-    (session.isSuperadmin ? "集团企康办 · 全部医院" : "未绑定医院")
+    (session.hasGlobalAdminScope ? "集团企康办 · 全部医院" : "未绑定医院")
 );
 const items = computed(() => {
   const base = [
@@ -52,7 +58,7 @@ const items = computed(() => {
     { label: "展业海报", desc: "上传本院宣传物料", icon: "image", tone: "orange", to: "/admin/marketing" },
     { label: "账号管理", desc: "查看本院运营团队", icon: "user", tone: "blue", to: "/admin/accounts" }
   ];
-  if (!session.isSuperadmin) return base;
+  if (!session.hasGlobalAdminScope) return base;
   return [
     ...base.filter((item) => item.to !== "/admin/accounts"),
     { label: "医院与账号", desc: "维护医院资料并分配运营账号", icon: "hospital", tone: "green", to: "/admin/hospitals" },

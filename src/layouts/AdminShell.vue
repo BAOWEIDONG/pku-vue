@@ -33,6 +33,14 @@
       </div>
     </header>
 
+    <div v-if="session.isAdminViewer" class="admin-readonly-banner">
+      <AppIcon name="shield" :size="14" />
+      <span>
+        <strong>只读查看</strong>
+        可查看集团全部医院、项目与配置数据，不能新增、编辑、保存或停用。
+      </span>
+    </div>
+
     <main class="admin-content">
       <div v-if="showChrome" class="admin-page-head">
         <div>
@@ -58,7 +66,7 @@
           新增模版
         </button>
         <button
-          v-else-if="route.name === 'AdminHospitals'"
+          v-else-if="route.name === 'AdminHospitals' && session.canEditAdmin"
           class="btn btn--primary btn--sm"
           type="button"
           @click="dispatchAdminAction('hospital-add')"
@@ -67,7 +75,7 @@
           新增医院
         </button>
         <button
-          v-else-if="route.name === 'AdminInstitutions'"
+          v-else-if="route.name === 'AdminInstitutions' && session.canEditAdmin"
           class="btn btn--primary btn--sm"
           type="button"
           @click="dispatchAdminAction('institution-add')"
@@ -190,14 +198,16 @@ const roleLabel = computed(
 const hospitalLabel = computed(
   () =>
     catalog.hospitalById(session.adminHospitalId)?.name ||
-    (session.isSuperadmin ? "全部医院" : "未绑定医院")
+    (session.hasGlobalAdminScope ? "全部医院" : "未绑定医院")
 );
 const showChrome = computed(() => CHROME_ROUTES.has(String(route.name || "")));
 const currentScopeHospitalId = computed(() =>
   catalog.adminScopeFor(String(route.name || ""))
 );
 const canCreateForHospital = computed(
-  () => !session.isSuperadmin || Boolean(currentScopeHospitalId.value)
+  () =>
+    session.canEditAdmin &&
+    (!session.hasGlobalAdminScope || Boolean(currentScopeHospitalId.value))
 );
 const pageMeta = computed(() => {
   const base = PAGE_META[route.name] || PAGE_META.AdminAppointments;
@@ -208,7 +218,7 @@ const pageMeta = computed(() => {
     "AdminTemplates"
   ]);
   const scopeBadge =
-    session.isSuperadmin &&
+    session.hasGlobalAdminScope &&
     hospitalRequiredPages.has(String(route.name || "")) &&
     !currentScopeHospitalId.value
       ? "未选择医院"
@@ -258,7 +268,7 @@ const tabs = computed(() => {
     { id: "slots", label: "号源", to: "/admin/slots" },
     { id: "doctors", label: "专家", to: "/admin/experts" }
   ];
-  if (session.isSuperadmin) {
+  if (session.hasGlobalAdminScope) {
     list.push({ id: "hospitals", label: "医院账号", to: "/admin/hospitals" });
   }
   list.push(
@@ -266,7 +276,7 @@ const tabs = computed(() => {
     { id: "templates", label: "方案模版", to: "/admin/templates" },
     { id: "marketing", label: "展业", to: "/admin/marketing" }
   );
-  if (session.isSuperadmin) {
+  if (session.hasGlobalAdminScope) {
     list.push(
       { id: "institutions", label: "机构账号", to: "/admin/institutions" },
       { id: "logs", label: "操作日志", to: "/admin/logs" }
@@ -304,3 +314,30 @@ function logout() {
   router.replace("/admin/login");
 }
 </script>
+
+<style scoped>
+.admin-readonly-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 78px 16px 0;
+  padding: 11px 13px;
+  border: 1px solid rgba(44, 95, 160, 0.16);
+  border-radius: 14px;
+  color: #325173;
+  background: linear-gradient(135deg, #f2f7ff, #eaf1fb);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.admin-readonly-banner svg {
+  flex: none;
+  margin-top: 1px;
+  color: #2c5f9f;
+}
+
+.admin-readonly-banner strong {
+  margin-right: 5px;
+  color: #173c68;
+}
+</style>

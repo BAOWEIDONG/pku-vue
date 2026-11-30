@@ -97,6 +97,15 @@ const operatorAccounts = [
     role: "operator",
     hospitalId: "pkuih",
     active: true
+  },
+  {
+    username: "observer",
+    password: "pkuih2026",
+    name: "集团数据查看员",
+    phone: "13800001000",
+    role: "viewer",
+    hospitalId: "",
+    active: true
   }
 ];
 const sessions = new Map();
@@ -345,11 +354,26 @@ function requireSession(req, res, role) {
   return session;
 }
 
+function requireAdminWrite(req, res) {
+  const session = requireSession(req, res, "admin");
+  if (!session) return null;
+  if (session.role === "viewer" || session.readonly) {
+    fail(
+      res,
+      403,
+      "当前为只读账号，仅可查看，不能新增、编辑、保存或停用。",
+      "READONLY_ACCOUNT"
+    );
+    return null;
+  }
+  return session;
+}
+
 function scopeAppointments(session) {
   if (session.role === "client") {
     return appointments.filter((item) => item.userId === session.phone);
   }
-  if (session.superadmin) return appointments;
+  if (session.globalScope) return appointments;
   return appointments.filter((item) => item.hospitalId === session.hospitalId);
 }
 
@@ -357,7 +381,7 @@ function scopeDemands(session) {
   if (session.role === "client") {
     return demands.filter((item) => item.userId === session.phone);
   }
-  if (session.superadmin) return demands;
+  if (session.globalScope) return demands;
   return demands.filter(
     (item) =>
       item.targetType !== "group" && item.targetHospitalId === session.hospitalId
@@ -466,7 +490,10 @@ const server = http.createServer(async (req, res) => {
         name: account.name,
         phone: account.phone,
         hospitalId: account.hospitalId || "",
-        superadmin: account.role === "superadmin"
+        adminRole: account.role,
+        superadmin: account.role === "superadmin",
+        globalScope: ["superadmin", "viewer"].includes(account.role),
+        readonly: account.role === "viewer"
       });
       const { password, ...profile } = account;
       return json(
@@ -560,12 +587,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (path === "/slots/batch" && method === "PUT") {
-      const session = requireSession(req, res, "admin");
+      const session = requireAdminWrite(req, res);
       if (!session) return;
       (body.slots || []).forEach(({ expertId, date, capacity }) => {
         const expert = experts.find((item) => item.id === expertId);
         if (!expert) return;
-        if (!session.superadmin && expert.hospitalId !== session.hospitalId) return;
+        if (!session.globalScope && expert.hospitalId !== session.hospitalId) return;
         const booked = appointments.filter(
           (item) =>
             item.doctorId === expertId &&
@@ -652,6 +679,14 @@ const server = http.createServer(async (req, res) => {
       const appointment = findAppointment(session, parts[1]);
       if (!appointment) return fail(res, 404, "预约不存在。", "NOT_FOUND");
       const action = parts[2];
+      if (action && session.role === "admin" && session.readonly) {
+        return fail(
+          res,
+          403,
+          "当前为只读账号，仅可查看，不能处理预约。",
+          "READONLY_ACCOUNT"
+        );
+      }
 
       if (!action && method === "GET") return ok(res, appointment);
 
@@ -805,6 +840,14 @@ const server = http.createServer(async (req, res) => {
       const demand = scopeDemands(session).find((item) => item.id === parts[1]);
       if (!demand) return fail(res, 404, "需求不存在。", "NOT_FOUND");
       const action = parts[2];
+      if (action && session.role === "admin" && session.readonly) {
+        return fail(
+          res,
+          403,
+          "当前为只读账号，仅可查看，不能处理提需。",
+          "READONLY_ACCOUNT"
+        );
+      }
       if (!action && method === "GET") return ok(res, demand);
       if (action === "contact" && method === "POST") {
         return ok(
@@ -845,11 +888,17 @@ const server = http.createServer(async (req, res) => {
       return ok(res, templates);
     }
     if (path === "/plan-templates" && method === "POST") {
+      const session = requireAdminWrite(req, res);
+      if (!session) return;
       const template = { ...body, id: body.id || `TPL-${Date.now()}`, active: true };
       templates.unshift(template);
       return ok(res, template);
     }
     if (parts[0] === "plan-templates" && parts[1]) {
+      if (["PUT", "DELETE"].includes(method)) {
+        const session = requireAdminWrite(req, res);
+        if (!session) return;
+      }
       const index = templates.findIndex((item) => item.id === parts[1]);
       if (index < 0) return fail(res, 404, "模版不存在。");
       if (method === "PUT") {
@@ -864,11 +913,17 @@ const server = http.createServer(async (req, res) => {
 
     if (path === "/marketing/posters" && method === "GET") return ok(res, posters);
     if (path === "/marketing/posters" && method === "POST") {
+      const session = requireAdminWrite(req, res);
+      if (!session) return;
       const poster = { ...body, id: body.id || `POSTER-${Date.now()}` };
       posters.unshift(poster);
       return ok(res, poster);
     }
     if (parts[0] === "marketing" && parts[1] === "posters" && parts[2]) {
+      if (["PUT", "DELETE"].includes(method)) {
+        const session = requireAdminWrite(req, res);
+        if (!session) return;
+      }
       const index = posters.findIndex((item) => item.id === parts[2]);
       if (index < 0) return fail(res, 404, "海报不存在。");
       if (method === "PUT") {
@@ -890,6 +945,8 @@ const server = http.createServer(async (req, res) => {
 
     if (path === "/admin/experts" && method === "GET") return ok(res, experts);
     if (path === "/admin/experts" && method === "POST") {
+      const session = requireAdminWrite(req, res);
+      if (!session) return;
       const expert = {
         ...body,
         id: body.id || `doctor-${Date.now()}`,
@@ -899,6 +956,10 @@ const server = http.createServer(async (req, res) => {
       return ok(res, expert);
     }
     if (parts[0] === "admin" && parts[1] === "experts" && parts[2]) {
+      if (["PATCH", "DELETE"].includes(method)) {
+        const session = requireAdminWrite(req, res);
+        if (!session) return;
+      }
       const expert = experts.find((item) => item.id === parts[2]);
       if (!expert) return fail(res, 404, "专家不存在。");
       if (method === "PATCH") {
@@ -913,11 +974,17 @@ const server = http.createServer(async (req, res) => {
 
     if (path === "/admin/hospitals" && method === "GET") return ok(res, hospitals);
     if (path === "/admin/hospitals" && method === "POST") {
+      const session = requireAdminWrite(req, res);
+      if (!session) return;
       const hospital = { ...body, id: body.id || `hospital-${Date.now()}` };
       hospitals.push(hospital);
       return ok(res, hospital);
     }
     if (parts[0] === "admin" && parts[1] === "hospitals" && parts[2]) {
+      if (["PATCH", "PUT", "POST"].includes(method)) {
+        const session = requireAdminWrite(req, res);
+        if (!session) return;
+      }
       const hospital = hospitals.find((item) => item.id === parts[2]);
       if (!hospital) return fail(res, 404, "医院不存在。");
       if (parts[3] === "themes" && parts[4]) {
@@ -946,11 +1013,17 @@ const server = http.createServer(async (req, res) => {
       return ok(res, institutionAccounts);
     }
     if (path === "/admin/institution-accounts" && method === "POST") {
+      const session = requireAdminWrite(req, res);
+      if (!session) return;
       const account = { ...body, active: body.active !== false };
       institutionAccounts.unshift(account);
       return ok(res, account);
     }
     if (parts[0] === "admin" && parts[1] === "institution-accounts" && parts[2]) {
+      if (["PATCH", "PUT"].includes(method)) {
+        const session = requireAdminWrite(req, res);
+        if (!session) return;
+      }
       const index = institutionAccounts.findIndex(
         (item) => item.phone === decodeURIComponent(parts[2])
       );
@@ -972,16 +1045,24 @@ const server = http.createServer(async (req, res) => {
       );
     }
     if (path === "/admin/operator-accounts" && method === "POST") {
+      const session = requireAdminWrite(req, res);
+      if (!session) return;
       const account = {
         ...body,
         active: body.active !== false,
-        role: body.role === "superadmin" ? "superadmin" : "operator"
+        role: ["superadmin", "viewer", "operator"].includes(body.role)
+          ? body.role
+          : "operator"
       };
       operatorAccounts.push(account);
       const { password, ...rest } = account;
       return ok(res, rest);
     }
     if (parts[0] === "admin" && parts[1] === "operator-accounts" && parts[2]) {
+      if (["PATCH", "PUT"].includes(method)) {
+        const session = requireAdminWrite(req, res);
+        if (!session) return;
+      }
       const account = operatorAccounts.find(
         (item) => item.username === decodeURIComponent(parts[2])
       );
@@ -1010,5 +1091,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Mock API listening on http://localhost:${PORT}${PREFIX}`);
-  console.log("机构登录 13800000001 / 888888；院方 admin|pkuih / pkuih2026");
+  console.log(
+    "机构登录 13800000001 / 888888；院方 admin|pkuih|observer / pkuih2026"
+  );
 });
