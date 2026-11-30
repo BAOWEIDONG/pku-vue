@@ -311,6 +311,41 @@ test.describe("Demo mode core journeys", () => {
     await expect(page.locator(".hero h1")).toContainText("把医学专家");
   });
 
+  test("admin session wins startup when both client and admin sessions exist", async ({
+    page
+  }) => {
+    await loginDemoClient(page);
+    await loginAdmin(page);
+
+    const stored = await page.evaluate(() => ({
+      client: JSON.parse(
+        window.localStorage.getItem("pku_vue_h6_session") || "null"
+      ),
+      admin: JSON.parse(
+        window.localStorage.getItem("pku_vue_h6_admin_session") || "null"
+      ),
+      portal: JSON.parse(
+        window.localStorage.getItem("pku_vue_h6_last_portal") || "null"
+      )
+    }));
+    expect(stored.client?.phone).toBe("13800000001");
+    expect(stored.admin?.username).toBe("admin");
+    expect(stored.portal).toBe("admin");
+
+    const reopened = await page.context().newPage();
+    await reopened.goto("/pku-vue/#/");
+    await expect(reopened).toHaveURL(/\/admin\/appointments/);
+    await expect(reopened.locator(".admin-page-head h1")).toHaveText("预约管理");
+
+    await reopened
+      .locator(".admin-topbar__actions button[aria-label='返回客户端']")
+      .click();
+    await expect(reopened).toHaveURL(/\/pku-vue\/#\/$/);
+    await reopened.reload();
+    await expect(reopened.locator(".hero h1")).toContainText("把医学专家");
+    await reopened.close();
+  });
+
   test("searchable pickers open above nested sheets and stay in the viewport", async ({
     page
   }) => {

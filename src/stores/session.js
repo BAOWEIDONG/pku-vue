@@ -17,6 +17,22 @@ function normalizeAdminRole(value) {
     : "operator";
 }
 
+function sessionTime(value) {
+  const time = Date.parse(String(value?.at || ""));
+  return Number.isFinite(time) ? time : 0;
+}
+
+function inferLastPortal(clientSession, adminSession) {
+  const hasClient = Boolean(clientSession?.phone);
+  const hasAdmin = Boolean(adminSession?.username);
+  if (hasAdmin && !hasClient) return "admin";
+  if (hasClient && !hasAdmin) return "client";
+  if (!hasClient && !hasAdmin) return "";
+  return sessionTime(adminSession) >= sessionTime(clientSession)
+    ? "admin"
+    : "client";
+}
+
 export const useSessionStore = defineStore("session", () => {
   const users = ref(readStorage(STORAGE_KEYS.users, []));
   const institutionAccounts = ref(
@@ -25,6 +41,12 @@ export const useSessionStore = defineStore("session", () => {
   const session = ref(readStorage(STORAGE_KEYS.session, null));
   const adminAccounts = ref(readStorage(STORAGE_KEYS.adminAccounts, []));
   const adminSession = ref(readStorage(STORAGE_KEYS.adminSession, null));
+  const storedPortal = readStorage(STORAGE_KEYS.lastPortal, "");
+  const lastPortal = ref(
+    ["client", "admin"].includes(storedPortal)
+      ? storedPortal
+      : inferLastPortal(session.value, adminSession.value)
+  );
   const lastError = ref("");
 
   const currentUser = computed(() => {
@@ -72,6 +94,13 @@ export const useSessionStore = defineStore("session", () => {
   function persistAdmin() {
     writeStorage(STORAGE_KEYS.adminAccounts, adminAccounts.value);
     writeStorage(STORAGE_KEYS.adminSession, adminSession.value);
+  }
+
+  function rememberPortal(portal) {
+    const next = portal === "admin" ? "admin" : portal === "client" ? "client" : "";
+    lastPortal.value = next;
+    if (next) writeStorage(STORAGE_KEYS.lastPortal, next);
+    else removeStorage(STORAGE_KEYS.lastPortal);
   }
 
   function normalizePhone(phone) {
@@ -143,6 +172,7 @@ export const useSessionStore = defineStore("session", () => {
       at: new Date().toISOString()
     };
     writeStorage(STORAGE_KEYS.session, session.value);
+    rememberPortal("client");
     persistInstitution();
     return {
       ok: true,
@@ -155,10 +185,12 @@ export const useSessionStore = defineStore("session", () => {
       remoteAuth.logout();
       session.value = null;
       removeStorage(STORAGE_KEYS.session);
+      rememberPortal("");
       return;
     }
     session.value = null;
     removeStorage(STORAGE_KEYS.session);
+    rememberPortal("");
   }
 
   function updateProfile(patch) {
@@ -238,6 +270,7 @@ export const useSessionStore = defineStore("session", () => {
       at: new Date().toISOString()
     };
     writeStorage(STORAGE_KEYS.adminSession, adminSession.value);
+    rememberPortal("admin");
     return { ok: true, account };
   }
 
@@ -246,10 +279,12 @@ export const useSessionStore = defineStore("session", () => {
       remoteAuth.logout();
       adminSession.value = null;
       removeStorage(STORAGE_KEYS.adminSession);
+      rememberPortal("");
       return;
     }
     adminSession.value = null;
     removeStorage(STORAGE_KEYS.adminSession);
+    rememberPortal("");
   }
 
   function validateAdminAccount(next, existingUsername = "") {
@@ -531,6 +566,7 @@ export const useSessionStore = defineStore("session", () => {
     ];
     session.value = { role: "client", phone, at: new Date().toISOString() };
     writeStorage(STORAGE_KEYS.session, session.value);
+    rememberPortal("client");
     return { ok: true, profileCompleted: profile.profileCompleted };
   }
 
@@ -557,6 +593,7 @@ export const useSessionStore = defineStore("session", () => {
       at: new Date().toISOString()
     };
     writeStorage(STORAGE_KEYS.adminSession, adminSession.value);
+    rememberPortal("admin");
     if (["superadmin", "viewer"].includes(profile.role)) hydrateAdminData();
     return { ok: true, account: profile };
   }
@@ -623,6 +660,7 @@ export const useSessionStore = defineStore("session", () => {
           adminSession.value = null;
           removeStorage(STORAGE_KEYS.session);
           removeStorage(STORAGE_KEYS.adminSession);
+          rememberPortal("");
           return { ok: false, message: result.message || "" };
         }
         if (result.data.role === "admin") {
@@ -660,6 +698,7 @@ export const useSessionStore = defineStore("session", () => {
     adminSession.value = null;
     removeStorage(STORAGE_KEYS.session);
     removeStorage(STORAGE_KEYS.adminSession);
+    rememberPortal("");
   }
 
   function createAccountDraft() {
@@ -684,6 +723,7 @@ export const useSessionStore = defineStore("session", () => {
     session,
     adminAccounts,
     adminSession,
+    lastPortal,
     lastError,
     currentUser,
     currentAdmin,
@@ -702,6 +742,7 @@ export const useSessionStore = defineStore("session", () => {
     updateProfile,
     loginAdmin,
     logoutAdmin,
+    rememberPortal,
     saveAdminAccount,
     toggleAdminActive,
     validateAdminAccount,

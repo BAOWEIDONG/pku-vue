@@ -15,6 +15,7 @@ export const STORAGE_KEYS = Object.freeze({
   users: "users",
   institutionAccounts: "institution_accounts",
   session: "session",
+  lastPortal: "last_portal",
   appointments: "appointments",
   demands: "demands",
   adminAccounts: "admin_accounts",

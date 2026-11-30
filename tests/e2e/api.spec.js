@@ -70,6 +70,27 @@ test.describe("API mode with contract-compatible Mock server", () => {
     await expectCleanRuntime(runtime);
   });
 
+  test("admin API session remains the startup entry after a client login", async ({
+    page
+  }) => {
+    await loginClient(page);
+    await loginAdmin(page);
+
+    const reopened = await page.context().newPage();
+    await reopened.goto("/pku-vue/#/");
+    await expect(reopened).toHaveURL(/\/admin\/appointments/);
+    await expect(reopened.locator(".admin-page-head h1")).toHaveText(
+      "预约管理"
+    );
+
+    await reopened.reload();
+    await expect(reopened).toHaveURL(/\/admin\/appointments/);
+    await expect(reopened.locator(".admin-page-head h1")).toHaveText(
+      "预约管理"
+    );
+    await reopened.close();
+  });
+
   test("server rejects writes from the readonly group viewer", async ({ page }) => {
     await loginViewer(page);
     const response = await page.evaluate(async () => {

@@ -292,8 +292,8 @@ export function redirectStartupEntry() {
   const current = router.currentRoute.value;
   if (
     current.path === "/" &&
-    !session.isClientLoggedIn &&
-    session.isAdminLoggedIn
+    session.isAdminLoggedIn &&
+    (session.lastPortal === "admin" || !session.isClientLoggedIn)
   ) {
     return router.replace("/admin");
   }
@@ -308,8 +308,8 @@ router.beforeEach((to) => {
     startupEntryChecked = true;
     if (
       to.path === "/" &&
-      !session.isClientLoggedIn &&
-      session.isAdminLoggedIn
+      session.isAdminLoggedIn &&
+      (session.lastPortal === "admin" || !session.isClientLoggedIn)
     ) {
       return { path: "/admin" };
     }
@@ -341,6 +341,12 @@ router.afterEach(() => {
 });
 
 router.afterEach((to) => {
+  if (!["Login", "AdminLogin"].includes(to.name)) {
+    const session = useSessionStore();
+    session.rememberPortal(
+      to.path.startsWith("/admin") ? "admin" : "client"
+    );
+  }
   document.title = `${to.meta.title || "名医入企"} · 北京大学国际医院`;
 });
 
