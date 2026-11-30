@@ -116,6 +116,49 @@ test.describe("Demo mode core journeys", () => {
     await expectCleanRuntime(runtime);
   });
 
+  test("legacy slot warning renders as a readable notice card", async ({ page }) => {
+    const runtime = monitorRuntime(page);
+    await loginAdmin(page);
+
+    await page.evaluate(() => {
+      const key = "pku_vue_h6_slots";
+      const slots = JSON.parse(localStorage.getItem(key) || "{}");
+      slots["elite-01"] = {
+        ...(slots["elite-01"] || {}),
+        "2020-01-02": 2
+      };
+      localStorage.setItem(key, JSON.stringify(slots));
+    });
+    await page.reload();
+
+    await openAdminTab(page, "号源");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await page.locator(".slot-doctor-chip").filter({ hasText: "梁军" }).first().click();
+
+    const notice = page.locator(".slot-legacy-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("历史号源");
+
+    const visual = await notice.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return {
+        display: style.display,
+        background: style.backgroundImage,
+        borderWidth: style.borderTopWidth,
+        radius: style.borderTopLeftRadius,
+        height: box.height
+      };
+    });
+    expect(visual.display).toBe("flex");
+    expect(visual.background).not.toBe("none");
+    expect(Number.parseFloat(visual.borderWidth)).toBeGreaterThan(0);
+    expect(Number.parseFloat(visual.radius)).toBeGreaterThan(0);
+    expect(visual.height).toBeGreaterThan(32);
+
+    await expectCleanRuntime(runtime);
+  });
+
   test("startup entry follows the stored role without breaking the client", async ({
     page
   }) => {
