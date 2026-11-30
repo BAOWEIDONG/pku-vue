@@ -7645,9 +7645,29 @@ body {
   outline: none;
 }
 
+.org-picker__value {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.org-picker__value.is-placeholder {
+  color: #9aa7ba;
+  font-weight: 500;
+}
+
 .org-picker__control input::placeholder {
   color: #9aa7ba;
   font-weight: 500;
+}
+
+.org-picker-sheet__custom {
+  border-top: 1px dashed rgba(16, 40, 82, 0.09);
 }
 
 .org-picker__clear {

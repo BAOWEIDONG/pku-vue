@@ -40,10 +40,93 @@
         document.head.appendChild(link);
       })();
     </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #071a42;
+      }
+
+      #app {
+        min-height: 100vh;
+      }
+
+      .boot-screen {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        max-width: 480px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        margin: 0 auto;
+        padding: 32px;
+        background:
+          radial-gradient(420px 320px at 72% 14%, rgba(58, 118, 231, 0.38), transparent 70%),
+          radial-gradient(320px 260px at 18% 88%, rgba(20, 79, 180, 0.5), transparent 72%),
+          #071a42;
+        color: #fff;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
+          "Helvetica Neue", sans-serif;
+        text-align: center;
+      }
+
+      .boot-screen img {
+        width: 196px;
+        max-height: 66px;
+        object-fit: contain;
+        opacity: 0.92;
+        filter: brightness(0) invert(1);
+      }
+
+      .boot-screen h2 {
+        margin: 2px 0 0;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+      }
+
+      .boot-screen p {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.62);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+      }
+
+      .boot-screen__spinner {
+        width: 22px;
+        height: 22px;
+        margin-top: 4px;
+        border: 2px solid rgba(255, 255, 255, 0.16);
+        border-top-color: #8bb4ff;
+        border-radius: 50%;
+        animation: boot-spin 0.9s linear infinite;
+      }
+
+      .boot-screen small {
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 9px;
+      }
+
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
     <title>名医入企 · 北京大学国际医院企业健康服务</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="boot-screen" role="status" aria-live="polite">
+        <img src="./assets/logo.svg" alt="北京大学国际医院" />
+        <h2>名医入企</h2>
+        <p>北京大学国际医院 · 企业健康服务</p>
+        <span class="boot-screen__spinner" aria-hidden="true"></span>
+        <small>正在加载专家与可预约资源…</small>
+      </div>
+    </div>
     <noscript>请启用 JavaScript 后使用预约服务。</noscript>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -24,6 +24,16 @@ if ("scrollRestoration" in window.history) {
   window.history.scrollRestoration = "manual";
 }
 
+const BOOT_STARTED_AT = performance.now();
+const MIN_BOOT_MS = isApiMode() ? 0 : 420;
+
+function waitForBootScreen() {
+  if (!MIN_BOOT_MS) return Promise.resolve();
+  const remaining = MIN_BOOT_MS - (performance.now() - BOOT_STARTED_AT);
+  if (remaining <= 0) return Promise.resolve();
+  return new Promise((resolve) => window.setTimeout(resolve, remaining));
+}
+
 const app = createApp(App);
 const pinia = createPinia();
 app.use(pinia);
@@ -45,6 +55,7 @@ onUnauthorized(() => {
 async function bootstrap() {
   if (!isApiMode()) {
     session.hydrate();
+    await waitForBootScreen();
     app.mount("#app");
     schedulePrefetch();
     return;
@@ -60,6 +71,7 @@ async function bootstrap() {
   } catch (error) {
     console.error("初始化接口数据失败", error);
   }
+  await waitForBootScreen();
   app.mount("#app");
   await router.isReady();
   await redirectStartupEntry();

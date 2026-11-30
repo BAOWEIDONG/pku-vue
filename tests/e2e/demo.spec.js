@@ -136,4 +136,51 @@ test.describe("Demo mode core journeys", () => {
     await page.reload();
     await expect(page.locator(".hero h1")).toContainText("把医学专家");
   });
+
+  test("searchable pickers open above nested sheets and stay in the viewport", async ({
+    page
+  }) => {
+    const runtime = monitorRuntime(page);
+    await loginAdmin(page);
+
+    await page.goto("/pku-vue/#/admin/institutions");
+    await expect(page.locator(".admin-page-head h1")).toHaveText("机构账号");
+    await page.getByRole("button", { name: /开通机构/ }).click();
+    await page.locator(".org-picker__control").click();
+
+    const orgSheet = page.locator(".org-picker-sheet");
+    await expect(orgSheet).toBeVisible();
+    await page.waitForTimeout(400);
+    const orgBox = await orgSheet.boundingBox();
+    expect(orgBox).not.toBeNull();
+    expect(orgBox.y + orgBox.height).toBeLessThanOrEqual(845);
+    await orgSheet.locator('input[type="search"]').fill("平安");
+    await expect(orgSheet.locator('[role="option"]')).toHaveCount(1);
+    await orgSheet.locator('[role="option"]').click();
+    await expect(orgSheet).toHaveCount(0);
+    await expect(page.locator(".org-picker__value")).toContainText("中国平安");
+
+    await page.goto("/pku-vue/#/admin/themes");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await page.locator(".admin-theme-card").first().click();
+    await expect(page.locator(".theme-editor-sheet")).toBeVisible();
+    await page
+      .locator(".theme-editor-sheet .sheet__body")
+      .evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+    await page.locator(".theme-topic-edit .expert-select__control").first().click();
+
+    const expertSheet = page.locator(".expert-picker-sheet");
+    await expect(expertSheet).toBeVisible();
+    await page.waitForTimeout(400);
+    const expertBox = await expertSheet.boundingBox();
+    expect(expertBox).not.toBeNull();
+    expect(expertBox.y + expertBox.height).toBeLessThanOrEqual(845);
+    await expertSheet.locator('input[type="search"]').fill("梁");
+    await expect(expertSheet.locator('[role="option"]')).toHaveCount(1);
+    await expect(expertSheet.locator('[role="option"]')).toContainText("梁军");
+
+    await expectCleanRuntime(runtime);
+  });
 });
