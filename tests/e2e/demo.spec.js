@@ -311,6 +311,65 @@ test.describe("Demo mode core journeys", () => {
     await expect(page.locator(".hero h1")).toContainText("把医学专家");
   });
 
+  test("poster upload compresses large images below 2MB", async ({ page }) => {
+    await loginAdmin(page);
+    await page.goto("/pku-vue/#/admin/marketing");
+    await page
+      .getByRole("button", { name: "上传官方海报" })
+      .first()
+      .click();
+
+    const sourceDataUrl = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1500;
+      canvas.height = 2000;
+      const context = canvas.getContext("2d");
+      const pixels = context.createImageData(canvas.width, canvas.height);
+      for (let index = 0; index < pixels.data.length; index += 4) {
+        pixels.data[index] = Math.random() * 256;
+        pixels.data[index + 1] = Math.random() * 256;
+        pixels.data[index + 2] = Math.random() * 256;
+        pixels.data[index + 3] = 255;
+      }
+      context.putImageData(pixels, 0, 0);
+      return canvas.toDataURL("image/jpeg", 1);
+    });
+    const sourceBuffer = Buffer.from(sourceDataUrl.split(",")[1], "base64");
+    expect(sourceBuffer.byteLength).toBeGreaterThan(2 * 1024 * 1024);
+
+    await page.locator('.poster-upload-zone input[type="file"]').setInputFiles({
+      name: "poster-large.jpg",
+      mimeType: "image/jpeg",
+      buffer: sourceBuffer
+    });
+    const uploadedImage = page.locator(".poster-upload-zone > img");
+    await expect(uploadedImage).toBeVisible({ timeout: 30_000 });
+
+    const compressedBytes = await uploadedImage.evaluate((image) => {
+      const base64 = String(image.getAttribute("src") || "").split(",")[1] || "";
+      return Math.floor((base64.length * 3) / 4);
+    });
+    expect(compressedBytes).toBeGreaterThan(0);
+    expect(compressedBytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+
+    await page
+      .getByPlaceholder("如：名医入企 · 健康讲座")
+      .fill("大图压缩测试");
+    await page.getByRole("button", { name: "保存海报" }).click();
+    await expect(page.locator(".poster-upload-zone")).toHaveCount(0);
+
+    const savedBytes = await page.evaluate(() => {
+      const posters = JSON.parse(
+        window.localStorage.getItem("pku_vue_h6_marketing_posters") || "[]"
+      );
+      const poster = posters.find((item) => item.title === "大图压缩测试");
+      const base64 = String(poster?.image || "").split(",")[1] || "";
+      return Math.floor((base64.length * 3) / 4);
+    });
+    expect(savedBytes).toBeGreaterThan(0);
+    expect(savedBytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+  });
+
   test("admin session wins startup when both client and admin sessions exist", async ({
     page
   }) => {

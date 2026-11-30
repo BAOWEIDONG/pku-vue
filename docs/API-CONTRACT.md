@@ -404,6 +404,8 @@ pending / contacted / matched → closed
 | GET | `/notifications` | 院方 |
 | POST | `/notifications` | 院方（记录推送复制行为） |
 
+海报图片由前端统一压缩为 JPEG，单张解码后不超过 `2MiB`；服务端仍需再次校验图片类型与体积。
+
 ```json
 {
   "appointmentId": "BD-001",

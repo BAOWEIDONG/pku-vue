@@ -81,7 +81,7 @@
       <div><span>03</span><strong>下载或分享给客户</strong><p>保存高清图发朋友圈，或复制预约链接。</p></div>
     </div>
 
-    <BottomSheet v-model="editorOpen" :title="draft.id ? '编辑海报' : '上传海报'" eyebrow="图片会压缩后本地保存">
+    <BottomSheet v-model="editorOpen" :title="draft.id ? '编辑海报' : '上传海报'" eyebrow="自动压缩至 2MB 以内后保存">
       <label class="form-field">
         <span>海报名称 <em>*</em></span>
         <input v-model.trim="draft.title" placeholder="如：名医入企 · 健康讲座" />
@@ -92,7 +92,7 @@
         <span v-else>
           <AppIcon name="image" :size="28" />
           <strong>上传海报图片</strong>
-          <small>建议竖版 3:4，系统会压缩优化</small>
+          <small>支持 JPG / PNG，建议竖版 3:4，压缩后不超过 2MB</small>
         </span>
       </label>
       <div class="switch-row">
@@ -126,7 +126,11 @@ import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { assetUrl } from "@/utils/assets";
-import { compressImage } from "@/utils/image";
+import {
+  compressImage,
+  dataUrlByteSize,
+  POSTER_IMAGE_MAX_BYTES
+} from "@/utils/image";
 import AppIcon from "@/components/AppIcon.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 
@@ -260,7 +264,9 @@ async function upload(event) {
     draft.image = await compressImage(file, {
       maxWidth: 1200,
       maxHeight: 1800,
-      quality: 0.82
+      quality: 0.82,
+      minQuality: 0.58,
+      maxBytes: POSTER_IMAGE_MAX_BYTES
     });
     ui.success("海报已载入");
   } catch (error) {
@@ -271,6 +277,9 @@ async function upload(event) {
 async function save() {
   if (!draft.title.trim()) return ui.error("请填写海报名称。");
   if (!draft.image) return ui.error("请上传海报图片。");
+  if (dataUrlByteSize(draft.image) > POSTER_IMAGE_MAX_BYTES) {
+    return ui.error("海报图片超过 2MB，请重新上传。");
+  }
   const result = await booking.savePoster({
     ...draft,
     ownerType: session.isSuperadmin ? "system" : "hospital",

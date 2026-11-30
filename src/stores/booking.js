@@ -10,6 +10,10 @@ import { readStorage, writeStorage } from "@/repositories/storage";
 import { daysBetween, isoDate, startOfDay, uid } from "@/utils/date";
 import { supportsService, tierMeta } from "@/utils/coverage";
 import { appointmentCancelDays, expertCancelDays } from "@/utils/expert";
+import {
+  dataUrlByteSize,
+  POSTER_IMAGE_MAX_BYTES
+} from "@/utils/image";
 import { useCatalogStore } from "./catalog";
 import { useSessionStore } from "./session";
 import { useUiStore } from "./ui";
@@ -1230,6 +1234,12 @@ export const useBookingStore = defineStore("booking", () => {
       return {
         ok: false,
         message: "当前为只读账号，仅可查看，不能维护海报。"
+      };
+    }
+    if (dataUrlByteSize(draft.image) > POSTER_IMAGE_MAX_BYTES) {
+      return {
+        ok: false,
+        message: "海报图片超过 2MB，请重新上传。"
       };
     }
     const existing = posters.value.find((item) => item.id === draft.id);
