@@ -320,7 +320,7 @@ function logout() {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  margin: 78px 16px 0;
+  margin: 12px 16px 0;
   padding: 11px 13px;
   border: 1px solid rgba(44, 95, 160, 0.16);
   border-radius: 14px;
