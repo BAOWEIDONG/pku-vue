@@ -82,6 +82,54 @@ test.describe("Demo mode core journeys", () => {
     expect(templateLayout.iconTop).toBeGreaterThan(0);
   });
 
+  test("new demand requires an explicitly selected target hospital", async ({
+    page
+  }) => {
+    await loginDemoClient(page);
+    await page.goto("/pku-vue/#/demands/new?hospitalId=pkuih");
+
+    const screen = page.locator(".demand-new-screen");
+    await expect(screen).toBeVisible();
+    await expect(screen.getByText("集团企康办", { exact: true })).toHaveCount(0);
+
+    const hospitalSelect = screen
+      .locator(".demand-form-card")
+      .first()
+      .locator(".app-select__control");
+    const submit = page.getByRole("button", { name: /提交提需/ });
+    await expect(hospitalSelect).toContainText("请选择目标医院");
+    await expect(submit).toBeDisabled();
+
+    await hospitalSelect.click();
+    await page
+      .locator('.app-select-sheet [role="option"]')
+      .filter({ hasText: "北京大学国际医院" })
+      .first()
+      .click();
+    await expect(hospitalSelect).toContainText("北京大学国际医院");
+    await expect(submit).toBeEnabled();
+
+    await screen
+      .locator('input[placeholder*="高净值客户体检报告解读"]')
+      .fill("自动化验收提需");
+    await screen
+      .locator('input[placeholder="如：企业员工"]')
+      .fill("企业员工");
+    await screen.locator('input[type="number"]').fill("50");
+    await submit.click();
+    await expect(page).toHaveURL(/\/demands\/RQ-/);
+
+    const saved = await page.evaluate(() => {
+      const demands = JSON.parse(
+        localStorage.getItem("pku_vue_h6_demands") || "[]"
+      );
+      return demands[0];
+    });
+    expect(saved.targetType).toBe("hospital");
+    expect(saved.targetHospitalId).toBe("pkuih");
+    expect(saved.targetHospitalName).toBe("北京大学国际医院");
+  });
+
   test("client login persists and expert detail restores previous scroll", async ({
     page
   }) => {

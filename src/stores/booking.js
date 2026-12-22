@@ -721,7 +721,14 @@ export const useBookingStore = defineStore("booking", () => {
 
   function createDemand(draft) {
     const session = useSessionStore();
+    const catalog = useCatalogStore();
     if (!session.currentUser) return { ok: false, message: "请先登录。" };
+    const targetHospital = catalog.activeHospitals.find(
+      (hospital) => hospital.id === String(draft.targetHospitalId || "")
+    );
+    if (!targetHospital) {
+      return { ok: false, message: "请选择目标医院。" };
+    }
     if (!String(draft.serviceType || "").trim()) {
       return { ok: false, message: "请选择服务类型。" };
     }
@@ -737,8 +744,14 @@ export const useBookingStore = defineStore("booking", () => {
     if (!String(draft.topic || "").trim()) {
       return { ok: false, message: "请填写需求主题。" };
     }
+    const normalizedDraft = {
+      ...draft,
+      targetType: "hospital",
+      targetHospitalId: targetHospital.id,
+      targetHospitalName: targetHospital.name
+    };
     if (isApiMode()) {
-      return remoteBooking.createDemand(draft).then((result) => {
+      return remoteBooking.createDemand(normalizedDraft).then((result) => {
         if (!result.ok) return result;
         const created = upsertDemand(result.data?.demand);
         if (!created) return hydrateApi().then(() => ({ ok: true }));
@@ -756,13 +769,9 @@ export const useBookingStore = defineStore("booking", () => {
       contactName: session.currentUser.name,
       contactPhone: session.currentUser.contactPhone,
       email: session.currentUser.email,
-      targetType: draft.targetType === "group" ? "group" : "hospital",
-      targetHospitalId:
-        draft.targetType === "group" ? "" : draft.targetHospitalId || "",
-      targetHospitalName:
-        draft.targetType === "group"
-          ? "集团企康办"
-          : draft.targetHospitalName || "",
+      targetType: normalizedDraft.targetType,
+      targetHospitalId: normalizedDraft.targetHospitalId,
+      targetHospitalName: normalizedDraft.targetHospitalName,
       serviceType: draft.serviceType,
       province: draft.province,
       city: draft.city,

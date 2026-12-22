@@ -19,37 +19,17 @@
     <section class="booking-section section-gutter demand-form-card">
       <div class="booking-section__head">
         <span>01</span>
-        <div><h2>目标机构</h2><p>集团企康办需求只进入超级管理员需求池</p></div>
+        <div><h2>目标医院</h2><p>请选择需要承接本次提需的履约医院</p></div>
       </div>
-      <div class="target-options">
-        <button
-          type="button"
-          :class="{ 'is-active': form.targetType === 'group' }"
-          @click="form.targetType = 'group'"
-        >
-          <span><AppIcon name="building" :size="19" /></span>
-          <strong>集团企康办</strong>
-          <small>由集团超级管理员统一协调</small>
-          <i><AppIcon name="check" :size="15" /></i>
-        </button>
-        <button
-          type="button"
-          :class="{ 'is-active': form.targetType === 'hospital' }"
-          @click="form.targetType = 'hospital'"
-        >
-          <span><AppIcon name="hospital" :size="19" /></span>
-          <strong>指定履约医院</strong>
-          <small>仅发送至所选医院运营</small>
-          <i><AppIcon name="check" :size="15" /></i>
-        </button>
-      </div>
-      <label v-if="form.targetType === 'hospital'" class="form-field">
+      <label class="form-field">
         <span>目标医院 <em>*</em></span>
         <AppSelect
           v-model="form.targetHospitalId"
           :options="hospitalOptions"
-          placeholder="请选择医院"
+          placeholder="请选择目标医院"
           title="选择目标医院"
+          searchable
+          search-placeholder="搜索医院名称"
         />
       </label>
     </section>
@@ -140,9 +120,14 @@
     <div class="booking-bottom-bar">
       <div>
         <small>需求直达</small>
-        <strong>{{ form.targetType === "group" ? "集团企康办" : "指定医院运营" }}</strong>
+        <strong>{{ selectedHospital?.name || "请选择目标医院" }}</strong>
       </div>
-      <button type="button" class="btn btn--primary" :disabled="submitting" @click="submit">
+      <button
+        type="button"
+        class="btn btn--primary"
+        :disabled="submitting || !selectedHospital"
+        @click="submit"
+      >
         {{ submitting ? "提交中…" : "提交提需" }}
         <AppIcon v-if="!submitting" name="send" :size="16" />
       </button>
@@ -205,9 +190,8 @@ const initialCity = cityData[initialProvince]?.includes(resolvedCity)
   ? resolvedCity
   : cityData[initialProvince]?.[0] || "";
 const form = reactive({
-  targetType: "group",
-  targetHospitalId:
-    queryHospital?.id || catalog.currentHospital?.id || "",
+  targetType: "hospital",
+  targetHospitalId: "",
   serviceType: SERVICES.some((item) => item.id === queryService)
     ? queryService
     : "讲座",
@@ -227,6 +211,9 @@ const hospitalOptions = computed(() =>
     label: hospital.name
   }))
 );
+const selectedHospital = computed(
+  () => catalog.hospitalById(form.targetHospitalId) || null
+);
 const preferredMonthOptions = [
   { value: 0, label: "暂不确定" },
   ...Array.from({ length: 12 }, (_, index) => ({
@@ -240,12 +227,15 @@ function onProvinceChange() {
 }
 
 async function submit() {
+  if (!selectedHospital.value) {
+    ui.error("请先选择目标医院。");
+    return;
+  }
   submitting.value = true;
-  const hospital = catalog.hospitalById(form.targetHospitalId);
   const result = await booking.createDemand({
     ...form,
-    targetHospitalName:
-      form.targetType === "group" ? "集团企康办" : hospital?.name || "",
+    targetType: "hospital",
+    targetHospitalName: selectedHospital.value.name,
     preferredMonth: form.preferredMonth || null
   });
   submitting.value = false;

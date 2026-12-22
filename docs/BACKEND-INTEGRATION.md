@@ -264,7 +264,10 @@ pending / contacted / matched -> closed（关闭）
 - `operator`
 - `convertedAppointmentId`
 
-集团企康办需求（`targetType=group`）只允许超级管理员访问。
+新建提需必须选择启用中的目标医院，服务端统一写入
+`targetType=hospital` 与 `targetHospitalId`，缺失时返回
+`400 / TARGET_HOSPITAL_REQUIRED`。历史遗留的集团企康办需求
+（`targetType=group`）仍只允许超级管理员访问。
 
 ## 权限矩阵
 
@@ -274,7 +277,7 @@ pending / contacted / matched -> closed（关闭）
 | 维护本院专家 | 是 | 否 | 是 |
 | 维护本院号源 | 是 | 否 | 是 |
 | 接单/方案/完成 | 是 | 否 | 本院 |
-| 提需池 | 全部 | 全部只读 | 本院，不含集团企康办 |
+| 提需池 | 全部 | 全部只读 | 本院，不含历史集团企康办 |
 | 医院资料 | 是 | 否 | 否 |
 | 医院运营账号 | 是 | 否 | 否 |
 | 机构白名单 | 是 | 否 | 否 |

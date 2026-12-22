@@ -912,6 +912,14 @@ const server = http.createServer(async (req, res) => {
     if (path === "/demands" && method === "POST") {
       const session = requireSession(req, res, "client");
       if (!session) return;
+      const targetHospital = hospitals.find(
+        (hospital) =>
+          hospital.active !== false &&
+          hospital.id === String(body.targetHospitalId || "")
+      );
+      if (!targetHospital) {
+        return fail(res, 400, "请选择目标医院。", "TARGET_HOSPITAL_REQUIRED");
+      }
       const account = institutionAccounts.find(
         (item) => item.phone === session.phone
       );
@@ -929,7 +937,10 @@ const server = http.createServer(async (req, res) => {
         contactNote: "",
         createdAt: now(),
         updatedAt: now(),
-        ...body
+        ...body,
+        targetType: "hospital",
+        targetHospitalId: targetHospital.id,
+        targetHospitalName: targetHospital.name
       };
       demands.unshift(demand);
       return ok(res, demand);

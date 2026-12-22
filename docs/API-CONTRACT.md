@@ -391,7 +391,8 @@ pending（待联系）→ contacted（已联系）→ matched（已匹配）→ 
 pending / contacted / matched → closed
 ```
 
-- `targetType=hospital` 进入目标医院运营池；`targetType=group`（集团企康办）只进入超级管理员池。
+- 新建提需必须提交启用中的 `targetHospitalId`，服务端统一写入 `targetType=hospital` 并进入目标医院运营池；缺失或无效时返回 `400 / TARGET_HOSPITAL_REQUIRED`。
+- 历史遗留的 `targetType=group`（集团企康办）数据只进入超级管理员池，不作为新建接口的可选目标。
 - 匹配后机构基于 `matched` 生成正式预约：**使用协调号源，不再校验公开号源余量**。
 - 服务端需在同一事务内写预约 + 回写 `demand.convertedAppointmentId`。
 
@@ -447,7 +448,7 @@ pending / contacted / matched → closed
 | 查看全部医院数据 | 是 | 是 | 否 |
 | 维护本院专家 / 号源 / 主题 | 是 | 否 | 是 |
 | 接单 / 方案 / 完成 | 全部 | 否 | 本院 |
-| 集团企康办需求 | 是 | 是 | 否 |
+| 历史集团企康办需求 | 是 | 是 | 否 |
 | 医院资料 / 运营账号 / 机构白名单 | 是 | 否 | 否 |
 | 查看运营账号与操作日志 | 是 | 是 | 否 |
 | 配置平台账号 / 只读查看员 | 是 | 否 | 否 |

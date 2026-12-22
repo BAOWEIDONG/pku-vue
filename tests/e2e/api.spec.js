@@ -114,4 +114,30 @@ test.describe("API mode with contract-compatible Mock server", () => {
     });
     expect(session.data.admin.role).toBe("viewer");
   });
+
+  test("server rejects a new demand without a target hospital", async ({
+    page
+  }) => {
+    await loginClient(page);
+    const response = await page.evaluate(async () => {
+      const result = await fetch("http://127.0.0.1:4188/api/v1/demands", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetType: "group",
+          serviceType: "讲座",
+          province: "北京市",
+          city: "北京市",
+          participants: "企业员工",
+          estimatedPeople: 50,
+          topic: "缺少目标医院"
+        })
+      });
+      return { status: result.status, body: await result.json() };
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("TARGET_HOSPITAL_REQUIRED");
+  });
 });
