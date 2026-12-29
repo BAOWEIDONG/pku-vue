@@ -283,6 +283,11 @@ test.describe("Demo mode core journeys", () => {
     await expect(pageRoot.locator(".status-pill")).toHaveText("已取消");
     await expect(pageRoot.getByText("提需已取消", { exact: true })).toBeVisible();
     await expect(pageRoot.getByRole("button", { name: "取消提需" })).toHaveCount(0);
+    const cancelledCard = pageRoot.locator(".demand-cancelled-card");
+    await expect(cancelledCard).toContainText("取消原因");
+    await expect(cancelledCard).toContainText("计划调整");
+    await expect(cancelledCard).toContainText("取消时间");
+    await expect(cancelledCard).toContainText("取消人");
 
     const appointmentBefore = await page.evaluate(() => {
       const demands = JSON.parse(
@@ -302,9 +307,13 @@ test.describe("Demo mode core journeys", () => {
     await pageRoot.getByRole("button", { name: "取消提需" }).click();
     const convertedSheet = page.locator('.vue-sheet[aria-label="取消提需"]');
     await expect(convertedSheet).toContainText("仅取消提需，不取消正式预约");
+    await convertedSheet.locator("textarea").fill("正式预约仍保留");
     await convertedSheet.getByRole("button", { name: "确认取消" }).click();
     await expect(pageRoot.locator(".status-pill")).toHaveText("已取消");
     await expect(pageRoot.getByText("查看预约")).toBeVisible();
+    await expect(pageRoot.locator(".demand-cancelled-card")).toContainText(
+      "正式预约仍保留"
+    );
 
     const result = await page.evaluate(() => ({
       demand: JSON.parse(
@@ -321,6 +330,11 @@ test.describe("Demo mode core journeys", () => {
     await loginAdmin(page);
     await page.goto("/pku-vue/#/admin/demands/XQ-DEMO-01");
     await expect(page.locator(".admin-demand-detail .status-pill")).toHaveText("已取消");
+    const adminCancelledCard = page.locator(".admin-demand-detail .demand-cancelled-card");
+    await expect(adminCancelledCard).toContainText("取消原因");
+    await expect(adminCancelledCard).toContainText("正式预约仍保留");
+    await expect(adminCancelledCard).toContainText("取消时间");
+    await expect(adminCancelledCard).toContainText("取消人");
     await expect(page.locator(".match-form")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "保存匹配结果并通知机构" })

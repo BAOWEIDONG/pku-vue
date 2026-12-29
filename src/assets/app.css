@@ -4414,6 +4414,39 @@ body {
   color: #7f5d5d;
 }
 
+.demand-cancellation-detail {
+  margin: 11px 0 0;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.demand-cancellation-detail > div {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 9px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(162, 74, 74, 0.08);
+}
+
+.demand-cancellation-detail > div:last-child {
+  border-bottom: 0;
+}
+
+.demand-cancellation-detail dt {
+  color: #8a6c6c;
+  font-size: 9px;
+}
+
+.demand-cancellation-detail dd {
+  margin: 0;
+  color: #5f3f3f;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
 .demand-process {
   margin-top: 12px;
   padding: 14px;

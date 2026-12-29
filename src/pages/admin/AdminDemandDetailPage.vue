@@ -33,6 +33,35 @@
       <AppIcon name="shield" :size="14" />
       只读查看：可浏览需求与协调结果，请联系记录、资源匹配及关闭操作均不可修改。
     </div>
+    <section
+      v-if="demand.status === 'cancelled'"
+      class="demand-matched-card demand-cancelled-card section-gutter"
+    >
+      <div class="demand-matched-card__head">
+        <span><AppIcon name="close" :size="22" /></span>
+        <div>
+          <strong>提需已取消</strong>
+          <p v-if="demand.convertedAppointmentId">
+            该提需已取消，历史正式预约仍保留，可在下方查看对应预约。
+          </p>
+          <p v-else>机构已取消本次提需，院方无需继续联系或匹配。</p>
+        </div>
+      </div>
+      <dl class="demand-cancellation-detail">
+        <div>
+          <dt>取消原因</dt>
+          <dd>{{ demand.cancelReason || "未填写" }}</dd>
+        </div>
+        <div v-if="demand.cancelledAt">
+          <dt>取消时间</dt>
+          <dd>{{ formatDateTime(demand.cancelledAt) }}</dd>
+        </div>
+        <div v-if="cancelledByText">
+          <dt>取消人</dt>
+          <dd>{{ cancelledByText }}</dd>
+        </div>
+      </dl>
+    </section>
     <section class="detail-card section-gutter">
       <div class="detail-card__title"><span><AppIcon name="briefcase" :size="18" /> 需求内容</span></div>
       <dl class="summary-list">
@@ -111,7 +140,7 @@
       <AppIcon name="checkCircle" :size="23" />
       <div>
         <strong>
-          {{ demand.status === "cancelled" ? "提需已取消，历史预约仍保留" : "机构已生成正式预约" }}
+          {{ demand.status === "cancelled" ? "历史正式预约仍保留" : "机构已生成正式预约" }}
         </strong>
         <p>
           {{
@@ -149,8 +178,8 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
-import { formatDateZh, isoDate } from "@/utils/date";
-import { demandStatusMeta } from "@/utils/demand";
+import { formatDateZh, formatDateTime, isoDate } from "@/utils/date";
+import { demandCancelledByText, demandStatusMeta } from "@/utils/demand";
 import { supportsService } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -177,6 +206,7 @@ const demand = computed(() => booking.demandById(String(route.params.id)));
 const status = computed(() => {
   return demandStatusMeta(demand.value);
 });
+const cancelledByText = computed(() => demandCancelledByText(demand.value));
 const today = isoDate(new Date());
 const matchDraft = reactive({
   hospitalId: demand.value?.targetHospitalId || "",

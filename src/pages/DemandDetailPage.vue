@@ -29,6 +29,20 @@
           <p v-else>院方将不再跟进本次提需，如需新的专家安排可重新发起。</p>
         </div>
       </div>
+      <dl class="demand-cancellation-detail">
+        <div>
+          <dt>取消原因</dt>
+          <dd>{{ demand.cancelReason || "未填写" }}</dd>
+        </div>
+        <div v-if="demand.cancelledAt">
+          <dt>取消时间</dt>
+          <dd>{{ formatDateTime(demand.cancelledAt) }}</dd>
+        </div>
+        <div v-if="cancelledByText">
+          <dt>取消人</dt>
+          <dd>{{ cancelledByText }}</dd>
+        </div>
+      </dl>
     </section>
     <section v-if="demand.status === 'matched'" class="demand-matched-card section-gutter">
       <div class="demand-matched-card__head">
@@ -97,10 +111,6 @@
         <div v-if="demand.note"><dt>补充说明</dt><dd class="is-pre">{{ demand.note }}</dd></div>
         <div v-if="demand.contactNote"><dt>院方联系记录</dt><dd class="is-pre">{{ demand.contactNote }}</dd></div>
         <div v-if="demand.operator"><dt>对接人</dt><dd>{{ demand.operator.name }} · <a class="tel-link" :href="`tel:${demand.operator.phone}`">{{ demand.operator.phone }}</a></dd></div>
-        <div v-if="demand.status === 'cancelled'">
-          <dt>取消原因</dt>
-          <dd>{{ demand.cancelReason || "未填写" }}</dd>
-        </div>
       </dl>
     </section>
     <div
@@ -183,8 +193,8 @@ import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
-import { formatDateZh } from "@/utils/date";
-import { demandStatusMeta } from "@/utils/demand";
+import { formatDateZh, formatDateTime } from "@/utils/date";
+import { demandCancelledByText, demandStatusMeta } from "@/utils/demand";
 import { tierMeta } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -202,6 +212,7 @@ const demand = computed(() => booking.demandById(String(route.params.id)));
 const status = computed(() => {
   return demandStatusMeta(demand.value);
 });
+const cancelledByText = computed(() => demandCancelledByText(demand.value));
 const matchedExpert = computed(() =>
   demand.value?.matched
     ? catalog.expertById(demand.value.matched.doctorId)
