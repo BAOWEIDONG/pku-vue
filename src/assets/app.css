@@ -8622,3 +8622,40 @@ input[type="search"]::-webkit-search-decoration {
   margin: 10px 16px;
 }
 
+/* =========================================================
+   Admin content rhythm
+   ========================================================= */
+.admin-screen {
+  --admin-block-gap: 12px;
+}
+
+.admin-scope,
+.admin-search,
+.admin-owner-filter,
+.admin-hint,
+.filter-scroll--admin,
+.institution-mode-switch,
+.marketing-tools {
+  margin-top: var(--admin-block-gap);
+}
+
+.admin-stats {
+  gap: 9px;
+  padding-top: var(--admin-block-gap);
+}
+
+.filter-scroll--admin {
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.admin-record-list,
+.doctor-admin-list,
+.admin-theme-grid,
+.plan-template-list,
+.institution-account-list,
+.admin-screen .poster-list,
+.hospital-admin-list {
+  padding-top: var(--admin-block-gap);
+}
+

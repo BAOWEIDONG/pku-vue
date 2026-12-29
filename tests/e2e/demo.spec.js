@@ -82,6 +82,77 @@ test.describe("Demo mode core journeys", () => {
     expect(templateLayout.iconTop).toBeGreaterThan(0);
   });
 
+  test("admin lists keep consistent spacing between summary, filters and cards", async ({
+    page
+  }) => {
+    await loginAdmin(page);
+    const expectVerticalGap = async (topSelector, bottomSelector, minimum) => {
+      const topLocator = page.locator(topSelector).first();
+      const bottomLocator = page.locator(bottomSelector).first();
+      await expect(topLocator).toBeVisible();
+      await expect(bottomLocator).toBeVisible();
+      await expect
+        .poll(async () => {
+          const top = await topLocator.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return { top: rect.top, bottom: rect.bottom };
+          });
+          const bottom = await bottomLocator.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return { top: rect.top, bottom: rect.bottom };
+          });
+          return bottom.top - top.bottom;
+        })
+        .toBeGreaterThanOrEqual(minimum);
+    };
+
+    await page.goto("/pku-vue/#/admin/demands");
+    await expect(page.locator(".admin-record-list .admin-record").first()).toBeVisible();
+    await expectVerticalGap(
+      ".admin-stats .admin-stat",
+      ".filter-scroll--admin .chip",
+      18
+    );
+    await expectVerticalGap(
+      ".filter-scroll--admin .chip",
+      ".admin-record-list .admin-record",
+      18
+    );
+
+    await page.goto("/pku-vue/#/admin/appointments");
+    await expect(page.locator(".admin-record-list .admin-record").first()).toBeVisible();
+    await expectVerticalGap(
+      ".admin-owner-filter",
+      ".filter-scroll--admin .chip",
+      18
+    );
+    await expectVerticalGap(
+      ".filter-scroll--admin .chip",
+      ".admin-record-list .admin-record",
+      18
+    );
+
+    const scopedPages = [
+      ["experts", ".admin-hint", ".doctor-admin-card"],
+      ["themes", ".admin-hint", ".admin-theme-card"],
+      ["templates", ".admin-hint", ".plan-template-card"]
+    ];
+    for (const [route, hint, card] of scopedPages) {
+      await page.goto(`/pku-vue/#/admin/${route}`);
+      await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+      await expect(page.locator(card).first()).toBeVisible();
+      await expectVerticalGap(hint, card, 12);
+    }
+
+    await page.goto("/pku-vue/#/admin/institutions");
+    await expect(page.locator(".account-row").first()).toBeVisible();
+    await expectVerticalGap(".institution-account-note", ".account-row", 12);
+
+    await page.goto("/pku-vue/#/admin/marketing");
+    await expect(page.locator(".poster-card").first()).toBeVisible();
+    await expectVerticalGap(".marketing-hero", ".poster-card", 12);
+  });
+
   test("new demand requires an explicitly selected target hospital", async ({
     page
   }) => {
