@@ -188,4 +188,89 @@ test.describe("API mode with contract-compatible Mock server", () => {
     expect(result.cancelled.data.cancelReason).toBe("接口自动化验收");
     expect(result.cancelled.data.cancelledBy.role).toBe("client");
   });
+
+  test("server blocks cancelling closed demands and matching cancelled demands", async ({
+    page
+  }) => {
+    await loginClient(page);
+    const result = await page.evaluate(async () => {
+      const base = "http://127.0.0.1:4188/api/v1";
+      const send = async (path, method = "GET", payload) => {
+        const response = await fetch(`${base}${path}`, {
+          method,
+          credentials: "include",
+          headers: payload ? { "Content-Type": "application/json" } : undefined,
+          body: payload ? JSON.stringify(payload) : undefined
+        });
+        return { status: response.status, body: await response.json() };
+      };
+      const draft = (topic) => ({
+        targetType: "hospital",
+        targetHospitalId: "pkuih",
+        targetHospitalName: "北京大学国际医院",
+        serviceType: "讲座",
+        province: "北京市",
+        city: "北京市",
+        participants: "企业员工",
+        estimatedPeople: 50,
+        topic
+      });
+
+      const first = await send("/demands", "POST", draft("已关闭提需取消校验"));
+      await send("/auth/admin/login", "POST", {
+        username: "admin",
+        password: "pkuih2026"
+      });
+      const closed = await send(`/demands/${first.body.data.id}/close`, "POST", {
+        reason: "接口自动化关闭"
+      });
+      await send("/auth/institution/login", "POST", {
+        phone: "13800000001",
+        code: "888888"
+      });
+      const cancelClosed = await send(
+        `/demands/${first.body.data.id}/cancel`,
+        "POST",
+        { reason: "不应成功" }
+      );
+
+      const second = await send("/demands", "POST", draft("已取消提需匹配校验"));
+      const cancelled = await send(
+        `/demands/${second.body.data.id}/cancel`,
+        "POST",
+        { reason: "接口自动化取消" }
+      );
+      await send("/auth/admin/login", "POST", {
+        username: "admin",
+        password: "pkuih2026"
+      });
+      const matchCancelled = await send(
+        `/demands/${second.body.data.id}/match`,
+        "POST",
+        {
+          doctorId: "director-05",
+          doctorName: "徐超",
+          date: "2099-12-31"
+        }
+      );
+      const after = await send(`/demands/${second.body.data.id}`);
+      return {
+        closedStatus: closed.status,
+        cancelClosed,
+        cancelledStatus: cancelled.status,
+        matchCancelled,
+        finalStatus: after.body.data.status,
+        finalMatched: after.body.data.matched || null
+      };
+    });
+
+    expect(result.closedStatus).toBe(200);
+    expect(result.cancelClosed.status).toBe(409);
+    expect(result.cancelClosed.body.code).toBe("DEMAND_CLOSED");
+    expect(result.cancelledStatus).toBe(200);
+    expect(result.matchCancelled.status).toBe(409);
+    expect(result.matchCancelled.body.code).toBe("DEMAND_CANCELLED");
+    expect(result.finalStatus).toBe("cancelled");
+    expect(result.finalMatched).toBeNull();
+  });
 });

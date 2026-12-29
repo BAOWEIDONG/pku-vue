@@ -268,7 +268,7 @@ test.describe("Demo mode core journeys", () => {
     expect(saved.matched.doctorName).toBe("徐超");
   });
 
-  test("client can cancel any demand status without cancelling a formal appointment", async ({
+  test("client can cancel eligible demand statuses without cancelling a formal appointment", async ({
     page
   }) => {
     await loginDemoClient(page);
@@ -317,6 +317,32 @@ test.describe("Demo mode core journeys", () => {
     expect(result.demand.status).toBe("cancelled");
     expect(result.demand.convertedAppointmentId).toBe("BD-DEMO-03");
     expect(result.appointment).toEqual(appointmentBefore);
+
+    await loginAdmin(page);
+    await page.goto("/pku-vue/#/admin/demands/XQ-DEMO-01");
+    await expect(page.locator(".admin-demand-detail .status-pill")).toHaveText("已取消");
+    await expect(page.locator(".match-form")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "保存匹配结果并通知机构" })
+    ).toHaveCount(0);
+  });
+
+  test("closed demands cannot be cancelled", async ({ page }) => {
+    await loginDemoClient(page);
+    await page.goto("/pku-vue/#/demands/XQ-DEMO-01");
+    await page.evaluate(() => {
+      const demands = JSON.parse(
+        localStorage.getItem("pku_vue_h6_demands") || "[]"
+      );
+      const target = demands.find((item) => item.id === "XQ-DEMO-01");
+      target.status = "closed";
+      delete target.convertedAppointmentId;
+      localStorage.setItem("pku_vue_h6_demands", JSON.stringify(demands));
+    });
+    await page.reload();
+    const pageRoot = page.locator(".demand-detail-screen");
+    await expect(pageRoot.locator(".status-pill")).toHaveText("已关闭");
+    await expect(pageRoot.getByRole("button", { name: "取消提需" })).toHaveCount(0);
   });
 
   test("client login persists and expert detail restores previous scroll", async ({

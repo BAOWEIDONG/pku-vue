@@ -969,6 +969,17 @@ const server = http.createServer(async (req, res) => {
           "READONLY_ACCOUNT"
         );
       }
+      if (
+        ["contact", "match", "close"].includes(action) &&
+        demand.status === "cancelled"
+      ) {
+        return fail(
+          res,
+          409,
+          "已取消的提需单不能继续处理。",
+          "DEMAND_CANCELLED"
+        );
+      }
       if (!action && method === "GET") return ok(res, demand);
       if (action === "contact" && method === "POST") {
         return ok(
@@ -994,6 +1005,15 @@ const server = http.createServer(async (req, res) => {
         );
       }
       if (action === "cancel" && method === "POST") {
+        if (demand.status === "closed") {
+          return fail(
+            res,
+            409,
+            "已关闭的提需单不能取消。",
+            "DEMAND_CLOSED"
+          );
+        }
+        if (demand.status === "cancelled") return ok(res, demand);
         return ok(
           res,
           Object.assign(demand, {

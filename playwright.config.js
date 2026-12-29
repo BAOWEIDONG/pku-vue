@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 const isCI = Boolean(process.env.CI);
 const demoUrl = "http://127.0.0.1:4173/pku-vue/";
-const apiUrl = "http://127.0.0.1:4174/pku-vue/";
+const apiUrl = "http://127.0.0.1:4274/pku-vue/";
 const wechatUserAgent =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) " +
   "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 " +
@@ -61,7 +61,7 @@ export default defineConfig({
       timeout: 30_000
     },
     {
-      command: "npm run dev -- --port 4174 --strictPort",
+      command: "npm run dev -- --port 4274 --strictPort",
       url: apiUrl,
       reuseExistingServer: !isCI,
       timeout: 120_000,

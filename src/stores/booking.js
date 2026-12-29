@@ -1030,6 +1030,9 @@ export const useBookingStore = defineStore("booking", () => {
     if (!demand || !canAdminAccessDemand(demand)) {
       return { ok: false, message: "无权处理该需求。" };
     }
+    if (demand.status === "cancelled") {
+      return { ok: false, message: "已取消的提需单不能继续处理。" };
+    }
     if (isApiMode()) {
       return remoteDemandAction(id, "close", { reason: String(note || "") });
     }
@@ -1063,6 +1066,9 @@ export const useBookingStore = defineStore("booking", () => {
     }
     if (demand.status === "cancelled") {
       return { ok: true, demand, message: "该提需已取消。" };
+    }
+    if (demand.status === "closed") {
+      return { ok: false, message: "已关闭的提需单不能取消。" };
     }
     if (isApiMode()) {
       return remoteDemandAction(id, "cancel", { reason: String(reason || "") });

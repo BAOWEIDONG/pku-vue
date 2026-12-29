@@ -390,14 +390,17 @@ pending（待接单）
 ```text
 pending（待联系）→ contacted（已联系）→ matched（已匹配）→ converted（已生成预约）
 pending / contacted / matched → closed
-pending / contacted / matched / converted / closed → cancelled（机构取消）
+pending / contacted / matched / converted → cancelled（机构取消）
+cancelled → 终止，不可继续联系、匹配、关闭或生成预约
 ```
 
 - 新建提需必须提交启用中的 `targetHospitalId`，服务端统一写入 `targetType=hospital` 并进入目标医院运营池；缺失或无效时返回 `400 / TARGET_HOSPITAL_REQUIRED`。
 - 历史遗留的 `targetType=group`（集团企康办）数据只进入超级管理员池，不作为新建接口的可选目标。
 - 匹配后机构基于 `matched` 生成正式预约：**使用协调号源，不再校验公开号源余量**。
 - 服务端需在同一事务内写预约 + 回写 `demand.convertedAppointmentId`。
-- 机构取消提需不限制当前状态，服务端校验提需归属后写入 `status=cancelled`、`cancelReason`、`cancelledBy` 与 `cancelledAt`；已生成的 `convertedAppointmentId` 及对应正式预约保持不变，不联动取消预约。
+- 机构可取消待联系、已联系、已匹配、已生成预约状态的本人提需；已关闭、已取消的提需不可取消，服务端分别返回 `409 / DEMAND_CLOSED` 或以幂等方式返回原提需。
+- 取消时，服务端校验提需归属后写入 `status=cancelled`、`cancelReason`、`cancelledBy` 与 `cancelledAt`；已生成的 `convertedAppointmentId` 及对应正式预约保持不变，不联动取消预约。
+- `cancelled` 是医院端处理流程的终止状态。医院运营不得再对该提需执行联系、匹配或关闭操作，接口返回 `409 / DEMAND_CANCELLED`。
 
 ## 6. 方案模版 / 海报 / 通知
 

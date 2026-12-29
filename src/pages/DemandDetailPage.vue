@@ -103,7 +103,10 @@
         </div>
       </dl>
     </section>
-    <div v-if="demand.status !== 'cancelled'" class="detail-actions section-gutter">
+    <div
+      v-if="!['closed', 'cancelled'].includes(demand.status)"
+      class="detail-actions section-gutter"
+    >
       <button
         type="button"
         class="btn btn--danger-soft btn--block"
