@@ -85,9 +85,10 @@
         <ExpertSelect
           v-model="matchDraft.doctorId"
           :experts="doctorOptions"
+          :groups="doctorGroups"
           label="匹配专家"
           required
-          placeholder="搜索可提供该服务的专家"
+          placeholder="搜索并选择匹配专家"
         />
         <label class="form-field">
           <span>协调日期 <em>*</em></span>
@@ -108,10 +109,21 @@
     </section>
     <section v-if="demand.convertedAppointmentId" class="matched-done-card section-gutter">
       <AppIcon name="checkCircle" :size="23" />
-      <div><strong>机构已生成正式预约</strong><p>项目已进入预约工作台，可继续接单并完善方案。</p></div>
+      <div>
+        <strong>
+          {{ demand.status === "cancelled" ? "提需已取消，历史预约仍保留" : "机构已生成正式预约" }}
+        </strong>
+        <p>
+          {{
+            demand.status === "cancelled"
+              ? "机构取消的是提需档案，已生成的正式预约不受影响。"
+              : "项目已进入预约工作台，可继续接单并完善方案。"
+          }}
+        </p>
+      </div>
       <RouterLink :to="`/admin/appointments/${demand.convertedAppointmentId}`" class="text-link">查看预约</RouterLink>
     </section>
-    <div v-if="!isReadonly && !['converted', 'closed'].includes(demand.status)" class="detail-actions section-gutter">
+    <div v-if="!isReadonly && !['converted', 'closed', 'cancelled'].includes(demand.status)" class="detail-actions section-gutter">
       <button type="button" class="btn btn--ghost btn--block" @click="closeDemand">
         关闭该需求
       </button>
@@ -133,12 +145,12 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useSessionStore } from "@/stores/session";
 import { useUiStore } from "@/stores/ui";
 import { formatDateZh, isoDate } from "@/utils/date";
+import { demandStatusMeta } from "@/utils/demand";
 import { supportsService } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -163,9 +175,7 @@ const contactOpen = ref(false);
 const contactNote = ref("");
 const demand = computed(() => booking.demandById(String(route.params.id)));
 const status = computed(() => {
-  if (!demand.value) return DEMAND_STATUS.pending;
-  if (demand.value.convertedAppointmentId) return DEMAND_STATUS.converted;
-  return DEMAND_STATUS[demand.value.status] || DEMAND_STATUS.pending;
+  return demandStatusMeta(demand.value);
 });
 const today = isoDate(new Date());
 const matchDraft = reactive({
@@ -174,19 +184,41 @@ const matchDraft = reactive({
   date: "",
   note: ""
 });
-const doctorOptions = computed(() => {
+const hospitalExperts = computed(() => {
   const hospitalId =
     demand.value?.targetType === "group"
       ? matchDraft.hospitalId
       : demand.value?.targetHospitalId;
   return catalog.publishedExperts
-    .filter(
-      (expert) =>
-        expert.hospitalId === hospitalId &&
-        supportsService(expert, demand.value?.serviceType)
-    )
+    .filter((expert) => expert.hospitalId === hospitalId)
     .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 });
+const doctorGroups = computed(() => {
+  const matched = [];
+  const unmatched = [];
+  hospitalExperts.value.forEach((expert) => {
+    if (supportsService(expert, demand.value?.serviceType)) matched.push(expert);
+    else unmatched.push(expert);
+  });
+  return [
+    {
+      key: "matched",
+      label: "可匹配医生",
+      description: "符合当前目标医院和服务类型要求，优先选择。",
+      experts: matched
+    },
+    {
+      key: "unmatched",
+      label: "不匹配医生",
+      description:
+        "以下为不匹配医生，可结合实际线下沟通情况选择安排医生履约。",
+      experts: unmatched
+    }
+  ].filter((group) => group.experts.length);
+});
+const doctorOptions = computed(() =>
+  doctorGroups.value.flatMap((group) => group.experts)
+);
 
 async function markContacted() {
   if (!contactNote.value.trim()) {

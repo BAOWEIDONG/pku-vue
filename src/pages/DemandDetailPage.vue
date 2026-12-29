@@ -15,6 +15,21 @@
       <h1>{{ demand.topic }}</h1>
       <p>{{ demand.city }} · {{ demand.participants }} · {{ demand.estimatedPeople }} 人</p>
     </section>
+    <section
+      v-if="demand.status === 'cancelled'"
+      class="demand-matched-card demand-cancelled-card section-gutter"
+    >
+      <div class="demand-matched-card__head">
+        <span><AppIcon name="close" :size="22" /></span>
+        <div>
+          <strong>提需已取消</strong>
+          <p v-if="demand.convertedAppointmentId">
+            该提需曾生成正式预约，取消提需不会自动取消正式预约；如需取消活动，请前往“我的预约”处理。
+          </p>
+          <p v-else>院方将不再跟进本次提需，如需新的专家安排可重新发起。</p>
+        </div>
+      </div>
+    </section>
     <section v-if="demand.status === 'matched'" class="demand-matched-card section-gutter">
       <div class="demand-matched-card__head">
         <span><AppIcon name="checkCircle" :size="22" /></span>
@@ -57,7 +72,10 @@
         查看预约
       </RouterLink>
     </section>
-    <section v-else class="demand-process section-gutter">
+    <section
+      v-else-if="demand.status !== 'cancelled'"
+      class="demand-process section-gutter"
+    >
       <div v-for="(item, index) in process" :key="item.status" :class="{ 'is-active': stepIndex >= index }">
         <span><AppIcon :name="stepIndex > index ? 'check' : item.icon" :size="17" /></span>
         <div><strong>{{ item.label }}</strong><p>{{ item.desc }}</p></div>
@@ -79,8 +97,21 @@
         <div v-if="demand.note"><dt>补充说明</dt><dd class="is-pre">{{ demand.note }}</dd></div>
         <div v-if="demand.contactNote"><dt>院方联系记录</dt><dd class="is-pre">{{ demand.contactNote }}</dd></div>
         <div v-if="demand.operator"><dt>对接人</dt><dd>{{ demand.operator.name }} · <a class="tel-link" :href="`tel:${demand.operator.phone}`">{{ demand.operator.phone }}</a></dd></div>
+        <div v-if="demand.status === 'cancelled'">
+          <dt>取消原因</dt>
+          <dd>{{ demand.cancelReason || "未填写" }}</dd>
+        </div>
       </dl>
     </section>
+    <div v-if="demand.status !== 'cancelled'" class="detail-actions section-gutter">
+      <button
+        type="button"
+        class="btn btn--danger-soft btn--block"
+        @click="cancelOpen = true"
+      >
+        取消提需
+      </button>
+    </div>
 
     <BottomSheet v-model="convertOpen" title="生成正式预约" eyebrow="基于院方匹配结果">
       <div class="convert-summary">
@@ -118,18 +149,39 @@
         <button type="button" class="btn btn--primary" @click="convert">确认生成</button>
       </template>
     </BottomSheet>
+
+    <BottomSheet v-model="cancelOpen" title="取消提需" eyebrow="请确认本次操作">
+      <div v-if="demand.convertedAppointmentId" class="cancel-window-card">
+        <strong>仅取消提需，不取消正式预约</strong>
+        <p>
+          已生成的正式预约会继续保留。如需取消活动预约，请在“我的预约”中按对应取消规则申请。
+        </p>
+      </div>
+      <label class="form-field">
+        <span>取消原因</span>
+        <textarea
+          v-model.trim="cancelReason"
+          rows="4"
+          placeholder="选填，可说明取消原因或后续安排"
+        ></textarea>
+      </label>
+      <template #footer>
+        <button type="button" class="btn btn--ghost" @click="cancelOpen = false">暂不取消</button>
+        <button type="button" class="btn btn--danger" @click="submitCancel">确认取消</button>
+      </template>
+    </BottomSheet>
   </div>
 </template>
 
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useCatalogStore } from "@/stores/catalog";
 import { useUiStore } from "@/stores/ui";
 import { assetUrl } from "@/utils/assets";
 import { formatDateZh } from "@/utils/date";
+import { demandStatusMeta } from "@/utils/demand";
 import { tierMeta } from "@/utils/coverage";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -141,14 +193,11 @@ const booking = useBookingStore();
 const catalog = useCatalogStore();
 const ui = useUiStore();
 const convertOpen = ref(false);
+const cancelOpen = ref(false);
+const cancelReason = ref("");
 const demand = computed(() => booking.demandById(String(route.params.id)));
 const status = computed(() => {
-  if (!demand.value) return DEMAND_STATUS.pending;
-  if (demand.value.convertedAppointmentId) return DEMAND_STATUS.converted;
-  if (demand.value.convertedAppointmentId && demand.value.status === "matched") {
-    return DEMAND_STATUS.converted;
-  }
-  return DEMAND_STATUS[demand.value.status] || DEMAND_STATUS.pending;
+  return demandStatusMeta(demand.value);
 });
 const matchedExpert = computed(() =>
   demand.value?.matched
@@ -190,5 +239,19 @@ async function convert() {
   convertOpen.value = false;
   ui.success("正式预约已生成");
   router.replace(`/appointments/${result.appointment.id}`);
+}
+
+async function submitCancel() {
+  const result = await booking.cancelClientDemand(
+    demand.value.id,
+    cancelReason.value
+  );
+  if (!result.ok) {
+    ui.error(result.message);
+    return;
+  }
+  cancelOpen.value = false;
+  cancelReason.value = "";
+  ui.success("提需已取消");
 }
 </script>

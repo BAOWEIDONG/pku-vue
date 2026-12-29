@@ -167,10 +167,10 @@
 <script setup>
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useSessionStore } from "@/stores/session";
 import { formatDateZh } from "@/utils/date";
+import { demandStatusMeta } from "@/utils/demand";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { useSessionState } from "@/composables/useSessionState";
 import AppIcon from "@/components/AppIcon.vue";
@@ -225,9 +225,6 @@ watch(
 );
 
 function demandStatus(item) {
-  if (item.convertedAppointmentId && item.status === "matched") {
-    return DEMAND_STATUS.converted;
-  }
-  return DEMAND_STATUS[item.status] || DEMAND_STATUS.pending;
+  return demandStatusMeta(item);
 }
 </script>

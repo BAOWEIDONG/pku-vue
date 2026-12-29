@@ -242,6 +242,31 @@
   font-size: 9.5px;
 }
 
+.expert-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 3px 7px;
+}
+
+.expert-picker-section:not(:first-child) {
+  margin-top: 8px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(15, 23, 38, 0.08);
+}
+
+.expert-picker-section strong {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.expert-picker-section small {
+  color: var(--ink-3);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
 .template-picker .app-select__control,
 .plan-template-import__control .app-select__control {
   height: 32px;

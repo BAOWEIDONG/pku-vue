@@ -1052,6 +1052,47 @@ export const useBookingStore = defineStore("booking", () => {
     return { ok: true };
   }
 
+  function cancelClientDemand(id, reason = "") {
+    const session = useSessionStore();
+    if (!session.currentUser) {
+      return { ok: false, message: "请先登录。" };
+    }
+    const demand = demandById(id);
+    if (!demand || demand.userId !== session.currentUser.phone) {
+      return { ok: false, message: "无权取消该提需。" };
+    }
+    if (demand.status === "cancelled") {
+      return { ok: true, demand, message: "该提需已取消。" };
+    }
+    if (isApiMode()) {
+      return remoteDemandAction(id, "cancel", { reason: String(reason || "") });
+    }
+    const now = new Date().toISOString();
+    demands.value = demands.value.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            status: "cancelled",
+            cancelReason: String(reason || ""),
+            cancelledAt: now,
+            cancelledBy: {
+              role: "client",
+              phone: session.currentUser.phone,
+              name: session.currentUser.name
+            },
+            updatedAt: now
+          }
+        : item
+    );
+    persist();
+    logOperation("机构取消提需", demand.code, {
+      entityType: "demand",
+      entityId: id,
+      hospitalId: demand.targetHospitalId
+    });
+    return { ok: true, demand: demandById(id) };
+  }
+
   function adminAppointments(options = {}) {
     const session = useSessionStore();
     if (!session.currentAdmin) return [];
@@ -1384,6 +1425,7 @@ export const useBookingStore = defineStore("booking", () => {
     matchDemand,
     convertDemandToAppointment,
     closeDemand,
+    cancelClientDemand,
     adminAppointments,
     adminDemands,
     buildPushMessage,

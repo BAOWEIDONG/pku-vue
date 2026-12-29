@@ -271,6 +271,7 @@ const APPOINTMENT_ACTIONS = {
 const DEMAND_ACTIONS = {
   contact: (id, payload) => demandApi.contact(id, payload),
   match: (id, payload) => demandApi.match(id, payload),
+  cancel: (id, payload) => demandApi.cancel(id, payload?.reason ?? payload),
   close: (id, payload) => demandApi.close(id, payload?.reason ?? payload)
 };
 

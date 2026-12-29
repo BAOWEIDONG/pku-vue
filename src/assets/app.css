@@ -4396,6 +4396,24 @@ body {
   margin-top: 9px;
 }
 
+.demand-cancelled-card {
+  border-color: rgba(162, 74, 74, 0.12);
+  background: #fff5f5;
+}
+
+.demand-cancelled-card .demand-matched-card__head > span {
+  background: #f6dddd;
+  color: var(--red-text);
+}
+
+.demand-cancelled-card .demand-matched-card__head strong {
+  color: var(--red-text);
+}
+
+.demand-cancelled-card .demand-matched-card__head p {
+  color: #7f5d5d;
+}
+
 .demand-process {
   margin-top: 12px;
   padding: 14px;

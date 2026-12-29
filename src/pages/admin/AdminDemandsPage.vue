@@ -77,13 +77,13 @@
 <script setup>
 import { computed } from "vue";
 import { useRouter } from "vue-router";
-import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { useSessionStore } from "@/stores/session";
 import { useAdminScope } from "@/composables/useAdminScope";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { useSessionState } from "@/composables/useSessionState";
 import { formatDateTime } from "@/utils/date";
+import { demandStatusMeta } from "@/utils/demand";
 import AppIcon from "@/components/AppIcon.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import AdminHospitalScope from "@/components/admin/AdminHospitalScope.vue";
@@ -128,7 +128,6 @@ function countBy(id) {
 }
 
 function statusOf(item) {
-  if (item.convertedAppointmentId) return DEMAND_STATUS.converted;
-  return DEMAND_STATUS[item.status] || DEMAND_STATUS.pending;
+  return demandStatusMeta(item);
 }
 </script>

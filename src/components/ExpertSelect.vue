@@ -65,32 +65,42 @@
             </label>
 
             <div class="app-select-sheet__list" role="listbox">
-              <button
-                v-for="item in filtered"
-                :key="item.id"
-                type="button"
-                role="option"
-                :aria-selected="item.id === modelValue"
-                :class="{ 'is-active': item.id === modelValue }"
-                @click="pick(item)"
-              >
-                <img
-                  class="expert-picker-sheet__avatar"
-                  :src="expertThumbUrl(item)"
-                  alt=""
-                  loading="lazy"
-                />
-                <span class="expert-picker-sheet__copy">
-                  <strong>{{ item.name }}</strong>
-                  <small>
-                    {{ tierMeta(item.tier).short }} ·
-                    {{ item.deptTitle || item.dept }}
-                    <template v-if="item.hospital"> · {{ item.hospital }}</template>
-                  </small>
-                </span>
-                <AppIcon v-if="item.id === modelValue" name="check" :size="14" />
-              </button>
-              <p v-if="!filtered.length" class="app-select-sheet__empty">
+              <template v-for="group in visibleGroups" :key="group.key">
+                <div
+                  v-if="group.label"
+                  class="expert-picker-section"
+                  role="presentation"
+                >
+                  <strong>{{ group.label }}</strong>
+                  <small v-if="group.description">{{ group.description }}</small>
+                </div>
+                <button
+                  v-for="item in group.experts"
+                  :key="item.id"
+                  type="button"
+                  role="option"
+                  :aria-selected="item.id === modelValue"
+                  :class="{ 'is-active': item.id === modelValue }"
+                  @click="pick(item)"
+                >
+                  <img
+                    class="expert-picker-sheet__avatar"
+                    :src="expertThumbUrl(item)"
+                    alt=""
+                    loading="lazy"
+                  />
+                  <span class="expert-picker-sheet__copy">
+                    <strong>{{ item.name }}</strong>
+                    <small>
+                      {{ tierMeta(item.tier).short }} ·
+                      {{ item.deptTitle || item.dept }}
+                      <template v-if="item.hospital"> · {{ item.hospital }}</template>
+                    </small>
+                  </span>
+                  <AppIcon v-if="item.id === modelValue" name="check" :size="14" />
+                </button>
+              </template>
+              <p v-if="!hasFilteredExperts" class="app-select-sheet__empty">
                 没有匹配的专家，请调整关键词。
               </p>
             </div>
@@ -111,6 +121,7 @@ import AppIcon from "./AppIcon.vue";
 const props = defineProps({
   modelValue: { type: String, default: "" },
   experts: { type: Array, default: () => [] },
+  groups: { type: Array, default: () => [] },
   label: { type: String, default: "专家" },
   placeholder: { type: String, default: "请选择专家" },
   required: Boolean,
@@ -128,15 +139,24 @@ let draggingSheet = false;
 const selected = computed(() =>
   props.experts.find((item) => item.id === props.modelValue)
 );
-const filtered = computed(() => {
+const visibleGroups = computed(() => {
   const q = query.value.toLowerCase();
-  if (!q) return props.experts;
-  return props.experts.filter((item) =>
-    `${item.name} ${item.hospital} ${item.dept} ${item.deptTitle} ${item.specialty} ${item.intro} ${tierMeta(item.tier).short}`
-      .toLowerCase()
-      .includes(q)
-  );
+  const groups = props.groups.length
+    ? props.groups
+    : [{ key: "all", label: "", description: "", experts: props.experts }];
+  return groups.map((group) => ({
+    ...group,
+    experts: (group.experts || []).filter((item) => {
+      if (!q) return true;
+      return `${item.name} ${item.hospital} ${item.dept} ${item.deptTitle} ${item.specialty} ${item.intro} ${tierMeta(item.tier).short}`
+        .toLowerCase()
+        .includes(q);
+    })
+  }));
 });
+const hasFilteredExperts = computed(() =>
+  visibleGroups.value.some((group) => group.experts.length)
+);
 
 function setBodyLocked(value) {
   if (value === bodyLocked) return;

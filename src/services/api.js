@@ -243,6 +243,10 @@ export const demandApi = Object.freeze({
     requireApi();
     return http.post(buildPath(ENDPOINTS.demands.match, { id }), payload);
   },
+  cancel(id, reason) {
+    requireApi();
+    return http.post(buildPath(ENDPOINTS.demands.cancel, { id }), { reason });
+  },
   close(id, reason) {
     requireApi();
     return http.post(buildPath(ENDPOINTS.demands.close, { id }), { reason });

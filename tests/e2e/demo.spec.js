@@ -130,6 +130,115 @@ test.describe("Demo mode core journeys", () => {
     expect(saved.targetHospitalName).toBe("北京大学国际医院");
   });
 
+  test("admin appointment detail shows the booked doctor below the expected date", async ({
+    page
+  }) => {
+    await loginAdmin(page);
+    await page.goto("/pku-vue/#/admin/appointments/BD-DEMO-04");
+
+    const rows = page.locator(".admin-appointment-detail .info-card .info-row");
+    await expect(rows.first()).toBeVisible();
+    const labels = await rows.locator("span").allTextContents();
+    const dateIndex = labels.indexOf("期望日期");
+    expect(dateIndex).toBeGreaterThanOrEqual(0);
+    expect(labels[dateIndex + 1]).toBe("预约医生");
+
+    const expectedDoctor = await page.evaluate(() => {
+      const appointments = JSON.parse(
+        localStorage.getItem("pku_vue_h6_appointments") || "[]"
+      );
+      return appointments.find((item) => item.id === "BD-DEMO-04")?.doctorName;
+    });
+    await expect(
+      rows.filter({ hasText: "预约医生" }).locator("strong")
+    ).toHaveText(expectedDoctor);
+  });
+
+  test("admin demand matching groups matched doctors before unmatched doctors", async ({
+    page
+  }) => {
+    await loginAdmin(page);
+    await page.goto("/pku-vue/#/admin/demands/XQ-DEMO-02");
+
+    await page.locator(".expert-select__control").click();
+    const picker = page.locator(".expert-picker-sheet");
+    await expect(picker).toBeVisible();
+    await expect(picker.locator(".expert-picker-section strong")).toHaveText([
+      "可匹配医生",
+      "不匹配医生"
+    ]);
+    await expect(picker.locator(".expert-picker-section").nth(1)).toContainText(
+      "以下为不匹配医生，可结合实际线下沟通情况选择安排医生履约"
+    );
+
+    await picker.getByRole("option", { name: /徐超/ }).click();
+    await expect(page.locator(".expert-select__control")).toContainText("徐超");
+    await page.locator('.match-form input[type="date"]').fill("2099-12-31");
+    await page.getByRole("button", { name: "保存匹配结果并通知机构" }).click();
+
+    await expect(page.locator(".matched-result-admin")).toContainText("徐超");
+    const saved = await page.evaluate(() => {
+      const demands = JSON.parse(
+        localStorage.getItem("pku_vue_h6_demands") || "[]"
+      );
+      return demands.find((item) => item.id === "XQ-DEMO-02");
+    });
+    expect(saved.status).toBe("matched");
+    expect(saved.matched.doctorId).toBe("director-05");
+    expect(saved.matched.doctorName).toBe("徐超");
+  });
+
+  test("client can cancel any demand status without cancelling a formal appointment", async ({
+    page
+  }) => {
+    await loginDemoClient(page);
+    await page.goto("/pku-vue/#/demands/XQ-DEMO-01");
+
+    const pageRoot = page.locator(".demand-detail-screen");
+    await pageRoot.getByRole("button", { name: "取消提需" }).click();
+    const pendingSheet = page.locator('.vue-sheet[aria-label="取消提需"]');
+    await expect(pendingSheet).toBeVisible();
+    await pendingSheet.locator("textarea").fill("计划调整");
+    await pendingSheet.getByRole("button", { name: "确认取消" }).click();
+    await expect(pageRoot.locator(".status-pill")).toHaveText("已取消");
+    await expect(pageRoot.getByText("提需已取消", { exact: true })).toBeVisible();
+    await expect(pageRoot.getByRole("button", { name: "取消提需" })).toHaveCount(0);
+
+    const appointmentBefore = await page.evaluate(() => {
+      const demands = JSON.parse(
+        localStorage.getItem("pku_vue_h6_demands") || "[]"
+      );
+      const target = demands.find((item) => item.id === "XQ-DEMO-01");
+      target.status = "converted";
+      target.convertedAppointmentId = "BD-DEMO-03";
+      localStorage.setItem("pku_vue_h6_demands", JSON.stringify(demands));
+      return JSON.parse(
+        localStorage.getItem("pku_vue_h6_appointments") || "[]"
+      ).find((item) => item.id === "BD-DEMO-03");
+    });
+
+    await page.reload();
+    await expect(pageRoot.locator(".status-pill")).toHaveText("已生成预约");
+    await pageRoot.getByRole("button", { name: "取消提需" }).click();
+    const convertedSheet = page.locator('.vue-sheet[aria-label="取消提需"]');
+    await expect(convertedSheet).toContainText("仅取消提需，不取消正式预约");
+    await convertedSheet.getByRole("button", { name: "确认取消" }).click();
+    await expect(pageRoot.locator(".status-pill")).toHaveText("已取消");
+    await expect(pageRoot.getByText("查看预约")).toBeVisible();
+
+    const result = await page.evaluate(() => ({
+      demand: JSON.parse(
+        localStorage.getItem("pku_vue_h6_demands") || "[]"
+      ).find((item) => item.id === "XQ-DEMO-01"),
+      appointment: JSON.parse(
+        localStorage.getItem("pku_vue_h6_appointments") || "[]"
+      ).find((item) => item.id === "BD-DEMO-03")
+    }));
+    expect(result.demand.status).toBe("cancelled");
+    expect(result.demand.convertedAppointmentId).toBe("BD-DEMO-03");
+    expect(result.appointment).toEqual(appointmentBefore);
+  });
+
   test("client login persists and expert detail restores previous scroll", async ({
     page
   }) => {

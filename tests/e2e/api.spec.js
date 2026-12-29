@@ -140,4 +140,52 @@ test.describe("API mode with contract-compatible Mock server", () => {
     expect(response.status).toBe(400);
     expect(response.body.code).toBe("TARGET_HOSPITAL_REQUIRED");
   });
+
+  test("client can cancel an own demand and server records the cancellation", async ({
+    page
+  }) => {
+    await loginClient(page);
+    const result = await page.evaluate(async () => {
+      const createdResponse = await fetch(
+        "http://127.0.0.1:4188/api/v1/demands",
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetType: "hospital",
+            targetHospitalId: "pkuih",
+            targetHospitalName: "北京大学国际医院",
+            serviceType: "讲座",
+            province: "北京市",
+            city: "北京市",
+            participants: "企业员工",
+            estimatedPeople: 50,
+            topic: "接口取消提需验收"
+          })
+        }
+      );
+      const created = await createdResponse.json();
+      const cancelResponse = await fetch(
+        `http://127.0.0.1:4188/api/v1/demands/${created.data.id}/cancel`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "接口自动化验收" })
+        }
+      );
+      return {
+        createdStatus: createdResponse.status,
+        cancelStatus: cancelResponse.status,
+        cancelled: await cancelResponse.json()
+      };
+    });
+
+    expect(result.createdStatus).toBe(200);
+    expect(result.cancelStatus).toBe(200);
+    expect(result.cancelled.data.status).toBe("cancelled");
+    expect(result.cancelled.data.cancelReason).toBe("接口自动化验收");
+    expect(result.cancelled.data.cancelledBy.role).toBe("client");
+  });
 });

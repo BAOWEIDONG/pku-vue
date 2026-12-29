@@ -51,6 +51,7 @@ export const ENDPOINTS = Object.freeze({
     create: "/demands",
     contact: "/demands/:id/contact",
     match: "/demands/:id/match",
+    cancel: "/demands/:id/cancel",
     close: "/demands/:id/close"
   },
   accounts: {

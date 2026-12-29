@@ -253,6 +253,7 @@ pending（待联系）
   -> converted（已生成预约）
 
 pending / contacted / matched -> closed（关闭）
+pending / contacted / matched / converted / closed -> cancelled（机构取消）
 ```
 
 提需不是重新抢公开号源。院方匹配后，机构基于匹配结果生成正式预约，该预约使用
@@ -268,6 +269,10 @@ pending / contacted / matched -> closed（关闭）
 `targetType=hospital` 与 `targetHospitalId`，缺失时返回
 `400 / TARGET_HOSPITAL_REQUIRED`。历史遗留的集团企康办需求
 （`targetType=group`）仍只允许超级管理员访问。
+
+机构取消提需必须校验提需归属，允许任意当前状态取消。取消只关闭提需档案，
+不得联动取消已经生成的正式预约；`convertedAppointmentId` 与预约状态保持不变。
+正式预约的取消仍由 `POST /appointments/:id/cancel` 按预约取消规则独立处理。
 
 ## 权限矩阵
 

@@ -952,6 +952,15 @@ const server = http.createServer(async (req, res) => {
       const demand = scopeDemands(session).find((item) => item.id === parts[1]);
       if (!demand) return fail(res, 404, "需求不存在。", "NOT_FOUND");
       const action = parts[2];
+      if (
+        ["contact", "match", "close"].includes(action) &&
+        session.role !== "admin"
+      ) {
+        return fail(res, 403, "当前账号无权处理该需求。", "FORBIDDEN");
+      }
+      if (action === "cancel" && session.role !== "client") {
+        return fail(res, 403, "仅机构账号可取消提需。", "FORBIDDEN");
+      }
       if (action && session.role === "admin" && session.readonly) {
         return fail(
           res,
@@ -980,6 +989,22 @@ const server = http.createServer(async (req, res) => {
             status: "matched",
             matched: body,
             matchedAt: now(),
+            updatedAt: now()
+          })
+        );
+      }
+      if (action === "cancel" && method === "POST") {
+        return ok(
+          res,
+          Object.assign(demand, {
+            status: "cancelled",
+            cancelReason: String(body.reason || ""),
+            cancelledBy: {
+              role: "client",
+              phone: session.phone,
+              name: session.name
+            },
+            cancelledAt: now(),
             updatedAt: now()
           })
         );

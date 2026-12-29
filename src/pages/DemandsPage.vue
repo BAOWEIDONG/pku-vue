@@ -27,9 +27,9 @@
 
 <script setup>
 import { useRouter } from "vue-router";
-import { DEMAND_STATUS } from "@/constants";
 import { useBookingStore } from "@/stores/booking";
 import { usePageScroll } from "@/composables/usePageScroll";
+import { demandStatusMeta } from "@/utils/demand";
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import EmptyState from "@/components/EmptyState.vue";
@@ -41,7 +41,6 @@ const router = useRouter();
 const booking = useBookingStore();
 
 function statusOf(item) {
-  if (item.convertedAppointmentId) return DEMAND_STATUS.converted;
-  return DEMAND_STATUS[item.status] || DEMAND_STATUS.pending;
+  return demandStatusMeta(item);
 }
 </script>

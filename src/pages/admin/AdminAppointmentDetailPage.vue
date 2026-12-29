@@ -67,6 +67,10 @@
               <strong>{{ formatDateZh(appointment.date) }} · 全天</strong>
             </div>
             <div class="info-row">
+              <span>预约医生</span>
+              <strong>{{ appointment.doctorName || "待确认" }}</strong>
+            </div>
+            <div class="info-row">
               <span>参与人群</span>
               <strong>{{ appointment.participants || "待沟通" }} · {{ appointment.estimatedPeople }} 人</strong>
             </div>
