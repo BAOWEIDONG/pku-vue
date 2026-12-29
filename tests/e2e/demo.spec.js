@@ -144,6 +144,15 @@ test.describe("Demo mode core journeys", () => {
       await expectVerticalGap(hint, card, 12);
     }
 
+    await page.goto("/pku-vue/#/admin/slots");
+    await chooseAppSelect(page, ".admin-scope", "北京大学国际医院");
+    await expect(page.locator(".slot-doctor-search")).toBeVisible();
+    await expectVerticalGap(
+      ".slot-doctor-rail__head",
+      ".slot-doctor-search",
+      8
+    );
+
     await page.goto("/pku-vue/#/admin/institutions");
     await expect(page.locator(".account-row").first()).toBeVisible();
     await expectVerticalGap(".institution-account-note", ".account-row", 12);
